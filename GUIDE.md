@@ -103,7 +103,9 @@ Run the agent in Builder's preview on a test record, then open the record:
 | --- | --- | --- |
 | **Activity Log** (default) | The timeline | Hashes and chains every entry, without showing it |
 | **Tamper-Evident** | The timeline, an integrity badge and Verify | Rolls back a change that cannot be logged (by default) |
-| **Tamper-Evident + Anchored** | As above | Anchors each closed run externally (coming next) |
+External anchoring (a third mode, Tamper-Evident + Anchored) is coming next.
+Until it ships, the Setup page offers the two modes above, and an Anchored
+setting saved earlier records Tamper-Evident runs.
 
 Each run keeps the mode it started with. The ledger is append-only in every
 mode: entries cannot be edited or deleted, and protected run fields cannot be

@@ -1,16 +1,21 @@
 import { LightningElement } from 'lwc';
+import { NavigationMixin } from 'lightning/navigation';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
+import createSampleRun from '@salesforce/apex/AgentLedgerSetupController.createSampleRun';
+import removeSampleRuns from '@salesforce/apex/AgentLedgerSetupController.removeSampleRuns';
 import getSetup from '@salesforce/apex/AgentLedgerSetupController.getSetup';
 import saveSetting from '@salesforce/apex/AgentLedgerSetupController.saveSetting';
 import setAutoClose from '@salesforce/apex/AgentLedgerSetupController.setAutoClose';
 import runAutoCloseNow from '@salesforce/apex/AgentLedgerSetupController.runAutoCloseNow';
 import { agentInstructions } from './instructions';
 
+// Tamper-Evident + Anchored returns when anchoring is built; a saved Anchored
+// setting records Tamper-Evident runs and is shown as Tamper-Evident.
 const MODES = [
     { label: 'Activity Log', value: 'Activity_Log' },
-    { label: 'Tamper-Evident', value: 'Tamper_Evident' },
-    { label: 'Tamper-Evident + Anchored', value: 'Anchored' }
+    { label: 'Tamper-Evident', value: 'Tamper_Evident' }
 ];
+const shownMode = (m) => (m === 'Anchored' ? 'Tamper_Evident' : m);
 const FAILURE = [
     { label: 'Default for the mode', value: '' },
     { label: 'Continue: keep the change', value: 'Continue' },
@@ -29,13 +34,15 @@ const SETTING_FIELDS = ['developerName', 'agentApiName', 'agentforceAgent', 'ena
 /**
  * AgentLedger Setup: org-wide settings, settings per agent, and health.
  */
-export default class AgentLedgerSetup extends LightningElement {
+export default class AgentLedgerSetup extends NavigationMixin(LightningElement) {
     data;
     org;
     selectedAgent;
     agentForm;
     isLoading = true;
     isSaving = false;
+    isCreatingSample = false;
+    sampleAccountId;
     error;
 
     modeOptions = MODES;
@@ -50,7 +57,7 @@ export default class AgentLedgerSetup extends LightningElement {
         this.isLoading = true;
         try {
             this.data = await getSetup();
-            this.org = { ...this.data.orgDefault };
+            this.org = { ...this.data.orgDefault, mode: shownMode(this.data.orgDefault.mode) };
             if (this.selectedAgent) {
                 this.openAgent(this.selectedAgent);
             }
@@ -93,13 +100,102 @@ export default class AgentLedgerSetup extends LightningElement {
             agentId: a.setting ? a.setting.agentApiName : a.apiName,
             status: !a.setting ? 'Org default'
                 : a.setting.enabled === false ? 'Turned off'
-                    : (modeLabel(a.setting.mode) || 'Org default'),
+                    : (modeLabel(shownMode(a.setting.mode)) || 'Org default'),
             selected: this.selectedAgent === a.apiName
         }));
     }
 
     get hasAgents() {
         return this.data && this.data.agents.length > 0;
+    }
+
+    // ── Getting started ──
+
+    get checklistSteps() {
+        const c = (this.data && this.data.checklist) || {};
+        const users = (this.health && this.health.permissionSetUsers) || {};
+        const step = (key, label, help, done) => ({
+            key,
+            label,
+            help,
+            state: done === null ? 'Manual step' : done ? 'Done' : 'To do',
+            icon: done === null ? 'utility:info' : done ? 'utility:success' : 'utility:routing_offline',
+            variant: done ? 'success' : undefined,
+            textClass: done ? 'slds-text-color_weak done' : '',
+            done
+        });
+        return [
+            step('users', 'Assign AgentLedger User to the people who own records agents work on',
+                'Also assign AgentLedger Agent to the user a service agent runs as.', (users.AgentLedger_User || 0) > 0),
+            step('org', 'Save the org settings', 'Choose the default mode below and click Save org settings.',
+                c.orgSaved === true),
+            step('component', 'Add the AgentLedger Activity component to record pages',
+                'In Lightning App Builder, on each object your agents work on. Not checked here.', null),
+            step('agent', 'Connect an agent',
+                'Under Agents: Edit, Save agent settings, then paste the instructions into the agent in Agentforce Builder.',
+                c.agentConnected === true),
+            step('run', 'Record a first agent run', 'Run the agent once. Its steps appear on the record it worked on.',
+                (c.agentRuns || 0) > 0),
+            step('autoclose', 'Turn on auto-close', 'Under Health. Closes runs an agent leaves open.',
+                this.health.autoCloseScheduled === true)
+        ];
+    }
+
+    get checklistRemaining() {
+        return this.checklistSteps.filter((s) => s.done === false).length;
+    }
+
+    get showChecklist() {
+        return this.checklistRemaining > 0;
+    }
+
+    get checklistTitle() {
+        const left = this.checklistRemaining;
+        return left === 0 ? 'Getting started: done' : 'Getting started: ' + left + ' to do';
+    }
+
+    get hasSampleRuns() {
+        return this.data && this.data.checklist && this.data.checklist.sampleRuns > 0;
+    }
+
+    get removeSampleLabel() {
+        const n = this.hasSampleRuns ? this.data.checklist.sampleRuns : 0;
+        return n === 1 ? 'Remove the sample run' : 'Remove ' + n + ' sample runs';
+    }
+
+    get sampleDisabled() {
+        return this.readOnly || this.isCreatingSample;
+    }
+
+    async handleCreateSample() {
+        this.isCreatingSample = true;
+        try {
+            this.sampleAccountId = await createSampleRun();
+            this.toast('Sample run created', 'Open the sample Account to see it.', 'success');
+            await this.load();
+        } catch (e) {
+            this.toast('Could not create the sample run', reduceError(e), 'error');
+        } finally {
+            this.isCreatingSample = false;
+        }
+    }
+
+    handleOpenSample() {
+        this[NavigationMixin.Navigate]({
+            type: 'standard__recordPage',
+            attributes: { recordId: this.sampleAccountId, objectApiName: 'Account', actionName: 'view' }
+        });
+    }
+
+    async handleRemoveSample() {
+        try {
+            const n = await removeSampleRuns();
+            this.sampleAccountId = undefined;
+            this.toast('Sample runs removed', n + ' removed. The sample Account is kept; delete it if you like.', 'success');
+            await this.load();
+        } catch (e) {
+            this.toast('Could not remove the sample runs', reduceError(e), 'error');
+        }
     }
 
     // ── Org default ──
@@ -134,7 +230,7 @@ export default class AgentLedgerSetup extends LightningElement {
             agentApiName: s.agentApiName || agent.apiName,
             agentforceAgent: agent.apiName,
             enabled: s.enabled !== false,
-            mode: s.mode || '',
+            mode: shownMode(s.mode) || '',
             onLogFailure: s.onLogFailure || '',
             policyReference: s.policyReference || '',
             policyText: s.policyText || ''

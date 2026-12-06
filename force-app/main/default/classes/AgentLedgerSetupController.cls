@@ -42,8 +42,17 @@ public with sharing class AgentLedgerSetupController {
         @AuraEnabled public Map<String, Integer> permissionSetUsers = new Map<String, Integer>();
     }
 
+    /** Getting started: what a new admin still has to do. */
+    public class Checklist {
+        @AuraEnabled public Boolean orgSaved = false;
+        @AuraEnabled public Boolean agentConnected = false;
+        @AuraEnabled public Integer agentRuns = 0;
+        @AuraEnabled public Integer sampleRuns = 0;
+    }
+
     public class SetupData {
         @AuraEnabled public Boolean canEdit;
+        @AuraEnabled public Checklist checklist;
         @AuraEnabled public SettingView orgDefault;
         @AuraEnabled public List<AgentView> agents = new List<AgentView>();
         @AuraEnabled public List<SettingView> otherAgentSettings = new List<SettingView>();
@@ -74,7 +83,8 @@ public with sharing class AgentLedgerSetupController {
                 }
             }
         }
-        if (data.orgDefault == null) {
+        Boolean orgSaved = data.orgDefault != null;
+        if (!orgSaved) {
             data.orgDefault = defaultOrgView();
         }
 
@@ -96,7 +106,32 @@ public with sharing class AgentLedgerSetupController {
             }
         }
         data.health = health();
+
+        Checklist c = new Checklist();
+        c.orgSaved = orgSaved;
+        c.agentConnected = !byAgentKey.isEmpty();
+        c.sampleRuns = AgentLedgerSample.count();
+        c.agentRuns = data.health.totalRuns - c.sampleRuns;
+        data.checklist = c;
         return data;
+    }
+
+    /** Create a sample run on a sample Account; returns the Account's Id. */
+    @AuraEnabled
+    public static Id createSampleRun() {
+        requireEditor();
+        try {
+            return AgentLedgerSample.createRun();
+        } catch (DmlException e) {
+            throw new AuraHandledException('Could not create the sample: ' + e.getDmlMessage(0));
+        }
+    }
+
+    /** Remove all sample runs; returns how many were removed. The sample Account is kept. */
+    @AuraEnabled
+    public static Integer removeSampleRuns() {
+        requireEditor();
+        return AgentLedgerSample.removeRuns();
     }
 
     /**

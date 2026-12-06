@@ -14,8 +14,51 @@
                 </div>
             </template>
 
+            <!-- Getting started -->
+            <lightning-card title={checklistTitle} icon-name="utility:steps">
+                <div class="slds-p-horizontal_medium">
+                    <template lwc:if={showChecklist}>
+                        <ol class="checklist">
+                            <template for:each={checklistSteps} for:item="s">
+                                <li key={s.key} class="step">
+                                    <lightning-icon icon-name={s.icon} size="x-small" variant={s.variant}
+                                        alternative-text={s.state} class="slds-m-right_small"></lightning-icon>
+                                    <div>
+                                        <div class={s.textClass}>{s.label}</div>
+                                        <div class="slds-text-body_small slds-text-color_weak">{s.help}</div>
+                                    </div>
+                                </li>
+                            </template>
+                        </ol>
+                    </template>
+                    <template lwc:else>
+                        <p class="slds-text-color_weak">All set: your agents are recorded. Steps you did by hand,
+                            such as adding the component to record pages, are not checked here.</p>
+                    </template>
+
+                    <div class="sample slds-box slds-m-top_medium">
+                        <div class="slds-text-title_bold">See it before connecting an agent</div>
+                        <p class="slds-text-body_small slds-m-vertical_xx-small">
+                            Create a sample run on an Account named "AgentLedger Sample Co": a lookup, a decision and a
+                            field change, sealed and tamper-evident. Open the Account to see it in the AgentLedger
+                            Activity component (add the component to the Account page first), then try Verify and Export.
+                        </p>
+                        <lightning-button label="Create a sample run" icon-name="utility:add" onclick={handleCreateSample}
+                            disabled={sampleDisabled}></lightning-button>
+                        <template lwc:if={sampleAccountId}>
+                            <lightning-button label="Open the sample Account" icon-name="utility:open" onclick={handleOpenSample}
+                                class="slds-m-left_small"></lightning-button>
+                        </template>
+                        <template lwc:if={hasSampleRuns}>
+                            <lightning-button label={removeSampleLabel} onclick={handleRemoveSample} disabled={readOnly}
+                                class="slds-m-left_small"></lightning-button>
+                        </template>
+                    </div>
+                </div>
+            </lightning-card>
+
             <!-- Health -->
-            <lightning-card title="Health" icon-name="utility:heart">
+            <lightning-card title="Health" icon-name="utility:heart" class="slds-m-top_medium">
                 <div class="slds-p-horizontal_medium">
                     <div class="tiles">
                         <div class="tile"><div class="n">{health.totalRuns}</div><div>runs</div></div>
@@ -86,8 +129,7 @@
                             disabled={readOnly}></lightning-button>
                     </div>
                     <p class="slds-text-body_small slds-text-color_weak slds-m-top_small">
-                        Coming next: watched objects (catch changes made outside AgentLedger), retention, and anchoring
-                        to an RFC 3161 timestamp authority.
+                        Coming next: retention, and anchoring to an RFC 3161 timestamp authority.
                     </p>
                 </div>
             </lightning-card>
