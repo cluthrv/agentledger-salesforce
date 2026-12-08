@@ -59,7 +59,8 @@ export default class AgentLedgerActivity extends LightningElement {
                 ...r,
                 runUrl: '/lightning/r/Agent_Audit_Session__c/' + r.runId + '/view',
                 relatedUrl: r.relatedRecordId ? '/lightning/r/' + r.relatedRecordId + '/view' : null,
-                relatedLabel: r.relatedRecordId ? (r.relatedObject || 'Record') + ' ' + r.relatedRecordId : ''
+                relatedLabel: r.relatedRecordId
+                    ? (r.relatedObject || 'Record') + ': ' + (r.relatedName || r.relatedRecordId) : ''
             }));
             this.error = undefined;
         } catch (e) {

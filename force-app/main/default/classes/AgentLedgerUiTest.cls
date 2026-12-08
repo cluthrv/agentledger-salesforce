@@ -147,6 +147,9 @@ private class AgentLedgerUiTest {
         System.assertEquals('Verified', row.integrity);
         System.assertEquals(1, row.steps);
         System.assertEquals('Case', row.relatedObject);
+        Case named = [SELECT CaseNumber, Subject FROM Case WHERE Id = :c.Id];
+        System.assertEquals(named.CaseNumber + (named.Subject == null ? '' : ' ' + named.Subject), row.relatedName,
+            'the page shows the record, not its Id');
     }
 
     @isTest
