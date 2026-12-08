@@ -4,9 +4,9 @@
       "path": "force-app",
       "default": true,
       "package": "AgentLedger for Agentforce",
-      "versionName": "Phase 2",
+      "versionName": "First release",
       "versionNumber": "0.1.0.NEXT",
-      "versionDescription": "Activity log for Agentforce agents: recorded Get/Update/Create Record actions, a record-page timeline, optional tamper evidence (v2 hashing, Merkle seal), Setup and Agent Activity pages, a change detector for changes made outside the recorded actions, Check history against Field History, and export for independent verification. Requires Agentforce.",
+      "versionDescription": "See what your Agentforce agents did on every record: what they looked at, what they decided and why, and which fields they changed, from what to what. Optionally tamper-evident, with runs anyone can verify outside Salesforce. Free and open source (MIT). Requires Agentforce.",
       "definitionFile": "config/build-def.json"
     },
     {
@@ -32,6 +32,7 @@
     "AgentLedger for Agentforce@0.1.0-10": "04tgK000000aoMTQAY",
     "AgentLedger for Agentforce@0.1.0-11": "04tgK000000aoPhQAI",
     "AgentLedger for Agentforce@0.1.0-12": "04tgK000000eKWHQA2",
-    "AgentLedger for Agentforce@0.1.0-13": "04tgK000000eVGPQA2"
+    "AgentLedger for Agentforce@0.1.0-13": "04tgK000000eVGPQA2",
+    "AgentLedger for Agentforce@0.1.0-14": "04tgK000000eXWjQAM"
   }
 }
