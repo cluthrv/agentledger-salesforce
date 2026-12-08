@@ -17,6 +17,8 @@ const MODES = [
 ];
 // A combobox shows a blank value as "Select an Option", so "use the default" has its own value.
 const DEFAULT = 'default';
+/** Which pending save a setting belongs to: the org, or the Agentforce agent. */
+const pendingKey = (setting) => (setting.developerName === 'Org_Default' ? 'Org_Default' : setting.agentforceAgent);
 const shownMode = (m) => (m === 'Anchored' ? 'Tamper_Evident' : m);
 const FAILURE = [
     { label: 'Default for the mode', value: DEFAULT },
@@ -29,7 +31,10 @@ const PERMISSION_SETS = [
     { name: 'AgentLedger_Agent', label: 'AgentLedger Agent', note: 'The user a service agent runs as.' },
     { name: 'AgentLedger_Tamper_Testing', label: 'AgentLedger Tamper Testing', note: 'Testing only. Should be 0 in production.' }
 ];
-const APPLY_DELAY_MS = 5000;
+// Settings are custom metadata, deployed in the background (10 to 30 seconds).
+// Reload a few times; until a save has applied, the page shows the saved values.
+const RELOAD_AFTER_SAVE_MS = [5000, 15000, 30000];
+const PENDING_FOR_MS = 60000;
 const SETTING_FIELDS = ['developerName', 'agentApiName', 'agentforceAgent', 'enabled', 'mode', 'onLogFailure',
     'autoCloseMinutes', 'storeFieldValues', 'neverStoreFields', 'policyReference', 'policyText'];
 
@@ -40,6 +45,8 @@ export default class AgentLedgerSetup extends NavigationMixin(LightningElement) 
     data;
     org;
     selectedAgent;
+    // Saves not yet applied on the server: key -> { setting, until }.
+    pending = {};
     agentForm;
     isLoading = true;
     isSaving = false;
@@ -58,15 +65,15 @@ export default class AgentLedgerSetup extends NavigationMixin(LightningElement) 
     async load() {
         this.isLoading = true;
         try {
-            this.data = await getSetup();
+            this.data = this.withPendingSaves(await getSetup());
             this.sampleAccountId = this.data.checklist ? this.data.checklist.sampleAccountId : undefined;
-            this.org = {
-                ...this.data.orgDefault,
-                mode: shownMode(this.data.orgDefault.mode),
-                onLogFailure: this.data.orgDefault.onLogFailure || DEFAULT
-            };
-            if (this.selectedAgent) {
-                this.openAgent(this.selectedAgent);
+            // Forms are filled once; a reload never overwrites what the user is editing.
+            if (!this.org) {
+                this.org = {
+                    ...this.data.orgDefault,
+                    mode: shownMode(this.data.orgDefault.mode),
+                    onLogFailure: this.data.orgDefault.onLogFailure || DEFAULT
+                };
             }
             this.error = undefined;
         } catch (e) {
@@ -330,14 +337,43 @@ export default class AgentLedgerSetup extends NavigationMixin(LightningElement) 
             });
             await saveSetting({ setting: payload });
             this.toast(what + ' saved', 'Changes apply within a few seconds.', 'success');
-            // Custom metadata is deployed asynchronously; reload once it has applied.
-            // eslint-disable-next-line @lwc/lwc/no-async-operation
-            setTimeout(() => this.load(), APPLY_DELAY_MS);
+            this.pending[pendingKey(payload)] = { setting: payload, until: Date.now() + PENDING_FOR_MS };
+            this.data = this.withPendingSaves(this.data);
+            RELOAD_AFTER_SAVE_MS.forEach((ms) => {
+                // eslint-disable-next-line @lwc/lwc/no-async-operation
+                setTimeout(() => this.load(), ms);
+            });
         } catch (e) {
             this.toast('Could not save', reduceError(e), 'error');
         } finally {
             this.isSaving = false;
         }
+    }
+
+    /** Server data with saves that have not applied yet laid over it. */
+    withPendingSaves(data) {
+        if (!data) {
+            return data;
+        }
+        const now = Date.now();
+        let result = data;
+        Object.keys(this.pending).forEach((key) => {
+            const { setting, until } = this.pending[key];
+            if (until < now) {
+                delete this.pending[key];
+                return;
+            }
+            if (key === 'Org_Default') {
+                result = { ...result, orgDefault: { ...result.orgDefault, ...setting } };
+            } else {
+                result = {
+                    ...result,
+                    agents: (result.agents || []).map((a) => (a.apiName === key
+                        ? { ...a, setting: { ...(a.setting || {}), ...setting } } : a))
+                };
+            }
+        });
+        return result;
     }
 
     toast(title, message, variant) {
