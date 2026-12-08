@@ -24,9 +24,10 @@ const TYPE_ICONS = {
 };
 
 /**
- * A validation's outcome, read from the start of its result ("Passed: ...",
- * "Failed: ..."), so a failed check is never shown with a tick. Null when the
- * result does not say.
+ * A validation's outcome, read from the start of its result: "Met" or "Not met"
+ * (whether the criterion is true for the record), or the older "Passed" or
+ * "Failed". A criterion that is not met is never shown with a tick. Null when
+ * the result does not say.
  */
 function validationOutcome(entry) {
     if (entry.type !== 'Validation') {
@@ -43,8 +44,8 @@ function validationOutcome(entry) {
 }
 
 const OUTCOME = {
-    passed: { icon: 'utility:success', variant: 'success', label: 'Passed', css: 'outcome outcome-passed' },
-    failed: { icon: 'utility:error', variant: 'error', label: 'Failed', css: 'outcome outcome-failed' }
+    passed: { icon: 'utility:success', variant: 'success', label: 'Met', css: 'outcome outcome-passed' },
+    failed: { icon: 'utility:error', variant: 'error', label: 'Not met', css: 'outcome outcome-failed' }
 };
 
 const STATUS_VARIANT = { Active: 'slds-theme_info', Closed: '', Incomplete: 'slds-theme_warning' };
