@@ -15,9 +15,11 @@ const MODES = [
     { label: 'Activity Log', value: 'Activity_Log' },
     { label: 'Tamper-Evident', value: 'Tamper_Evident' }
 ];
+// A combobox shows a blank value as "Select an Option", so "use the default" has its own value.
+const DEFAULT = 'default';
 const shownMode = (m) => (m === 'Anchored' ? 'Tamper_Evident' : m);
 const FAILURE = [
-    { label: 'Default for the mode', value: '' },
+    { label: 'Default for the mode', value: DEFAULT },
     { label: 'Continue: keep the change', value: 'Continue' },
     { label: 'Roll back the change', value: 'Roll_Back' }
 ];
@@ -46,7 +48,7 @@ export default class AgentLedgerSetup extends NavigationMixin(LightningElement) 
     error;
 
     modeOptions = MODES;
-    agentModeOptions = [{ label: 'Org default', value: '' }, ...MODES];
+    agentModeOptions = [{ label: 'Org default', value: DEFAULT }, ...MODES];
     failureOptions = FAILURE;
 
     connectedCallback() {
@@ -58,7 +60,11 @@ export default class AgentLedgerSetup extends NavigationMixin(LightningElement) 
         try {
             this.data = await getSetup();
             this.sampleAccountId = this.data.checklist ? this.data.checklist.sampleAccountId : undefined;
-            this.org = { ...this.data.orgDefault, mode: shownMode(this.data.orgDefault.mode) };
+            this.org = {
+                ...this.data.orgDefault,
+                mode: shownMode(this.data.orgDefault.mode),
+                onLogFailure: this.data.orgDefault.onLogFailure || DEFAULT
+            };
             if (this.selectedAgent) {
                 this.openAgent(this.selectedAgent);
             }
@@ -230,8 +236,8 @@ export default class AgentLedgerSetup extends NavigationMixin(LightningElement) 
             agentApiName: s.agentApiName || agent.apiName,
             agentforceAgent: agent.apiName,
             enabled: s.enabled !== false,
-            mode: shownMode(s.mode) || '',
-            onLogFailure: s.onLogFailure || '',
+            mode: shownMode(s.mode) || DEFAULT,
+            onLogFailure: s.onLogFailure || DEFAULT,
             policyReference: s.policyReference || '',
             policyText: s.policyText || ''
         };
@@ -319,7 +325,7 @@ export default class AgentLedgerSetup extends NavigationMixin(LightningElement) 
             const payload = {};
             SETTING_FIELDS.forEach((f) => {
                 if (setting[f] !== undefined) {
-                    payload[f] = setting[f] === '' ? null : setting[f];
+                    payload[f] = setting[f] === '' || setting[f] === DEFAULT ? null : setting[f];
                 }
             });
             await saveSetting({ setting: payload });
