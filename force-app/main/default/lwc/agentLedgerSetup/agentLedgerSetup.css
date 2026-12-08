@@ -34,8 +34,8 @@
     border-radius: 0.25rem;
     background: var(--slds-g-color-neutral-base-95, #f3f3f3);
     resize: vertical;
-    white-space: pre;
-    overflow-x: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 .form {
     display: grid;
