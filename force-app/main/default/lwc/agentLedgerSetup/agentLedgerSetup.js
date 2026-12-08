@@ -57,6 +57,7 @@ export default class AgentLedgerSetup extends NavigationMixin(LightningElement) 
         this.isLoading = true;
         try {
             this.data = await getSetup();
+            this.sampleAccountId = this.data.checklist ? this.data.checklist.sampleAccountId : undefined;
             this.org = { ...this.data.orgDefault, mode: shownMode(this.data.orgDefault.mode) };
             if (this.selectedAgent) {
                 this.openAgent(this.selectedAgent);
@@ -170,7 +171,7 @@ export default class AgentLedgerSetup extends NavigationMixin(LightningElement) 
     async handleCreateSample() {
         this.isCreatingSample = true;
         try {
-            this.sampleAccountId = await createSampleRun();
+            await createSampleRun();
             this.toast('Sample run created', 'Open the sample Account to see it.', 'success');
             await this.load();
         } catch (e) {
@@ -190,7 +191,6 @@ export default class AgentLedgerSetup extends NavigationMixin(LightningElement) 
     async handleRemoveSample() {
         try {
             const n = await removeSampleRuns();
-            this.sampleAccountId = undefined;
             this.toast('Sample runs removed', n + ' removed. The sample Account is kept; delete it if you like.', 'success');
             await this.load();
         } catch (e) {

@@ -68,6 +68,14 @@ public with sharing class AgentLedgerSample {
         return [SELECT COUNT() FROM Agent_Audit_Session__c WHERE Agent_Id__c = :AGENT_ID];
     }
 
+    /** The sample Account's Id, or null when there is none (or the user cannot see it). */
+    public static Id accountId() {
+        List<Account> existing = [
+            SELECT Id FROM Account WHERE Name = :ACCOUNT_NAME WITH USER_MODE ORDER BY CreatedDate LIMIT 1
+        ];
+        return existing.isEmpty() ? null : existing[0].Id;
+    }
+
     private static Account sampleAccount() {
         // The sample Account is a business record: read and written as the user.
         List<Account> existing = [

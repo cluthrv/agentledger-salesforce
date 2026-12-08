@@ -48,6 +48,8 @@ public with sharing class AgentLedgerSetupController {
         @AuraEnabled public Boolean agentConnected = false;
         @AuraEnabled public Integer agentRuns = 0;
         @AuraEnabled public Integer sampleRuns = 0;
+        /** The sample Account, while a sample run exists, so the page can link to it. */
+        @AuraEnabled public Id sampleAccountId;
     }
 
     public class SetupData {
@@ -112,6 +114,9 @@ public with sharing class AgentLedgerSetupController {
         c.agentConnected = !byAgentKey.isEmpty();
         c.sampleRuns = AgentLedgerSample.count();
         c.agentRuns = data.health.totalRuns - c.sampleRuns;
+        if (c.sampleRuns > 0) {
+            c.sampleAccountId = AgentLedgerSample.accountId();
+        }
         data.checklist = c;
         return data;
     }

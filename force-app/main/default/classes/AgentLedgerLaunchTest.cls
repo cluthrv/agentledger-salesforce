@@ -56,7 +56,7 @@ private class AgentLedgerLaunchTest {
             '[{"DeveloperName":"Org_Default","Enabled__c":true,"Mode__c":"Activity_Log"},' +
             '{"DeveloperName":"Case_Agent","Agent_Api_Name__c":"case-agent","Enabled__c":true}]',
             List<AgentLedger_Setting__mdt>.class);
-        AgentLedgerSample.createRun();
+        Id sampleAccount = AgentLedgerSample.createRun();
         AgentAuditRecorder.startSession('case-agent', null, 'agentforce');
 
         AgentLedgerSetupController.SetupData after = AgentLedgerSetupController.getSetup();
@@ -64,6 +64,7 @@ private class AgentLedgerLaunchTest {
         System.assert(after.checklist.agentConnected);
         System.assertEquals(1, after.checklist.sampleRuns);
         System.assertEquals(1, after.checklist.agentRuns, 'the sample run does not count as an agent run');
+        System.assertEquals(sampleAccount, after.checklist.sampleAccountId, 'the page links to the sample Account after a reload');
     }
 
     @isTest

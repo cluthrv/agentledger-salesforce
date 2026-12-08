@@ -71,12 +71,12 @@ job.
 
 Requires Agentforce in the org.
 
-**Package.** Install the latest version, 0.1.0-12, from this link (for a
+**Package.** Install the latest version, 0.1.0-13, from this link (for a
 sandbox, use `test.salesforce.com` instead of `login.salesforce.com`), and choose
 **Install for Admins Only**:
 
 ```text
-https://login.salesforce.com/packaging/installPackage.apexp?p0=04tgK000000eKWHQA2
+https://login.salesforce.com/packaging/installPackage.apexp?p0=04tgK000000eVGPQA2
 ```
 
 This is a beta version: Salesforce installs it in sandboxes, scratch orgs and
