@@ -140,7 +140,7 @@ private class AgentLedgerRecordedActionsTest {
         System.assertEquals('Check the case status.', failed.Reasoning__c);
         System.assertEquals('Fields: Status, Stage', failed.Input_Context__c);
         System.assert(failed.Output_Result__c.contains('no field named Stage'), failed.Output_Result__c);
-        System.assertEquals(String.valueOf(c.Id), failed.Audit_Session__r.Related_Record_Id__c, 'on the record's run');
+        System.assertEquals(String.valueOf(c.Id), failed.Audit_Session__r.Related_Record_Id__c, 'logged in the run for this record');
 
         // When some values must not be stored, the error text is not kept: it can quote a value.
         settings('Activity_Log', '"Never_Store_Fields__c":"Case.Description"');
