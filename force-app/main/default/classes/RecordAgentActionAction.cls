@@ -63,7 +63,7 @@ public with sharing class RecordAgentActionAction {
 
     @InvocableMethod(
         label='Record Agent Action'
-        description='Records a single agent step (Query, Decision, Calculation, Create, Update, Validation, Escalation, Tool_Call, or Delete) in the AgentLedger audit trail.'
+        description='For the agent itself, not a task to offer users: records one step the agent took (a check, a decision, a recommendation, an escalation) in the AgentLedger activity log.'
         category='AgentLedger'
     )
     public static List<Result> execute(List<Request> requests) {

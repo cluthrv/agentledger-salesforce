@@ -130,6 +130,15 @@ public with sharing class UpdateRecordAgentLedgerAction {
             Database.rollback(sp);
             res.success = false;
             res.errorMessage = e.getMessage();
+            AgentLedgerRecordSupport.Failure f = new AgentLedgerRecordSupport.Failure();
+            f.sessionId = req.sessionId;
+            f.agentId = req.agentId;
+            f.recordId = req.recordId;
+            f.action = 'Update Record';
+            f.reasoning = req.reasoning;
+            f.requested = requested;
+            f.message = e.getMessage();
+            AgentLedgerRecordSupport.logFailure(f);
             return res;
         }
 

@@ -106,6 +106,16 @@ public with sharing class CreateRecordAgentLedgerAction {
             Database.rollback(sp);
             res.success = false;
             res.errorMessage = e.getMessage();
+            AgentLedgerRecordSupport.Failure f = new AgentLedgerRecordSupport.Failure();
+            f.sessionId = req.sessionId;
+            f.agentId = req.agentId;
+            f.recordId = req.relatedRecordId;
+            f.objectName = d != null ? d.getName() : req.objectApiName;
+            f.action = 'Create Record';
+            f.reasoning = req.reasoning;
+            f.requested = requested;
+            f.message = e.getMessage();
+            AgentLedgerRecordSupport.logFailure(f);
             return res;
         }
 
