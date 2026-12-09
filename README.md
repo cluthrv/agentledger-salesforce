@@ -99,9 +99,9 @@ Then, in the org (the Setup page's **Getting started** checklist tracks these):
    straight away; from source, assign **AgentLedger Admin** to yourself first
    (Setup → Permission Sets).
 2. **Try the sample** (optional): **Create a sample run** makes a sealed,
-   tamper-evident run on an Account named "AgentLedger Sample Co", so you can see
-   the timeline, Verify and Export before connecting an agent. **Remove** it
-   from the same place.
+   tamper-evident run on an Account named "AgentLedger Sample Co" and shows its
+   timeline right there, so you can try Verify and Export before connecting an
+   agent. **Remove** it from the same place.
 3. **Assign permission sets** (Setup → Permission Sets):
    - **AgentLedger User** to everyone who uses agents or owns records agents work on.
    - **AgentLedger Agent** to the user a service agent runs as.
@@ -115,12 +115,10 @@ Then, in the org (the Setup page's **Getting started** checklist tracks these):
    its subagent. Works for agents in the classic builder and the new Agentforce
    Builder: see [GUIDE.md](GUIDE.md#connect-an-agent).
 
-**Upgrading:** settings are kept: the package does not ship the org default
-record, which the Setup page creates on its first save. Salesforce does not
-deploy Apex while a scheduled job is pending.
-`scripts/deploy.mjs` pauses and resumes the auto-close job for you; when
-installing another way, turn auto-close off on the Setup page first and on again
-afterwards.
+**Upgrading:** install the new version from the same link. Settings, runs and
+the auto-close job are kept. Deploying from source instead, use
+`scripts/deploy.mjs`: Salesforce does not deploy Apex while a scheduled job is
+pending, and the script pauses and resumes the auto-close job for you.
 
 ## Documentation
 

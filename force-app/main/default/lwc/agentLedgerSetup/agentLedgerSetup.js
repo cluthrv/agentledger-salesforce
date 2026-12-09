@@ -180,6 +180,10 @@ export default class AgentLedgerSetup extends NavigationMixin(LightningElement) 
         return left === 0 ? 'Getting started: done' : 'Getting started: ' + left + ' to do';
     }
 
+    get showSampleTimeline() {
+        return this.hasSampleRuns && Boolean(this.sampleAccountId) && !this.isCreatingSample;
+    }
+
     get hasSampleRuns() {
         return this.data && this.data.checklist && this.data.checklist.sampleRuns > 0;
     }

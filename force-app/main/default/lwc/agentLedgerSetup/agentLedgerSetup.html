@@ -40,8 +40,8 @@
                         <div class="slds-text-title_bold">See it before connecting an agent</div>
                         <p class="slds-text-body_small slds-m-vertical_xx-small">
                             Create a sample run on an Account named "AgentLedger Sample Co": a lookup, a decision and a
-                            field change, sealed and tamper-evident. Open the Account to see it in the AgentLedger
-                            Activity component (add the component to the Account page first), then try Verify and Export.
+                            field change, sealed and tamper-evident. It appears below, as it will on your record pages:
+                            open a step's Details, then try Verify and Export.
                         </p>
                         <lightning-button label="Create a sample run" icon-name="utility:add" onclick={handleCreateSample}
                             disabled={sampleDisabled}></lightning-button>
@@ -52,6 +52,11 @@
                         <template lwc:if={hasSampleRuns}>
                             <lightning-button label={removeSampleLabel} onclick={handleRemoveSample} disabled={readOnly}
                                 class="slds-m-left_small"></lightning-button>
+                        </template>
+                        <template lwc:if={showSampleTimeline}>
+                            <div class="sample-timeline slds-m-top_small">
+                                <c-record-audit-trail record-id={sampleAccountId}></c-record-audit-trail>
+                            </div>
                         </template>
                     </div>
                 </div>
@@ -76,8 +81,8 @@
                             class="slds-m-left_small"></lightning-button>
                     </div>
                     <p class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small">
-                        Turn auto-close off before upgrading AgentLedger and on again afterwards: Salesforce does not
-                        deploy Apex while a scheduled job is pending.
+                        Package upgrades keep it running. Deploying from source instead? Salesforce does not deploy Apex
+                        while a scheduled job is pending: scripts/deploy.mjs turns auto-close off and on again for you.
                     </p>
 
                     <h3 class="slds-text-title_caps slds-m-top_medium slds-m-bottom_x-small">Permission sets</h3>
