@@ -289,6 +289,12 @@ export default class AgentLedgerSetup extends NavigationMixin(LightningElement) 
         return this.agentForm && this.agentForm.isSubagent ? 'Instructions for this subagent' : 'Instructions for this agent';
     }
 
+    get instructionsHelp() {
+        return this.agentForm && this.agentForm.isSubagent
+            ? 'In Agentforce Builder, add these to this subagent only, after its own instructions. Save these settings too, so the Agent Id below is recognised.'
+            : 'In Agentforce Builder, add these as a new instruction on each subagent that uses AgentLedger actions and has no subagent settings of its own, next to its own instructions. If those name the standard Get, Update or Create Record actions, change them to the AgentLedger ones. Save these settings too, so the Agent Id below is recognised.';
+    }
+
     get saveAgentLabel() {
         return this.agentForm && this.agentForm.isSubagent ? 'Save subagent settings' : 'Save agent settings';
     }
