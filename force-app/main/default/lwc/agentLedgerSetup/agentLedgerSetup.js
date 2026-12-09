@@ -18,7 +18,9 @@ const MODES = [
 // A combobox shows a blank value as "Select an Option", so "use the default" has its own value.
 const DEFAULT = 'default';
 /** Which pending save a setting belongs to: the org, or the Agentforce agent. */
-const pendingKey = (setting) => (setting.developerName === 'Org_Default' ? 'Org_Default' : setting.agentforceAgent);
+const pendingKey = (setting, isSubagent) => (setting.developerName === 'Org_Default' ? 'Org_Default'
+    : setting.agentforceAgent + '|' + (isSubagent ? (setting.agentApiName || '').toLowerCase() : ''));
+const sameId = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
 const shownMode = (m) => (m === 'Anchored' ? 'Tamper_Evident' : m);
 const FAILURE = [
     { label: 'Default for the mode', value: DEFAULT },
@@ -109,14 +111,24 @@ export default class AgentLedgerSetup extends NavigationMixin(LightningElement) 
             return [];
         }
         const modeLabel = (m) => (MODES.find((x) => x.value === m) || {}).label;
-        return this.data.agents.map((a) => ({
-            ...a,
-            agentId: a.setting ? a.setting.agentApiName : a.apiName,
-            status: !a.setting ? 'Org default'
-                : a.setting.enabled === false ? 'Turned off'
-                    : (modeLabel(shownMode(a.setting.mode)) || 'Org default'),
-            selected: this.selectedAgent === a.apiName
-        }));
+        const status = (s) => (!s ? 'Org default'
+            : s.enabled === false ? 'Turned off'
+                : (modeLabel(shownMode(s.mode)) || 'Org default'));
+        const rows = [];
+        this.data.agents.forEach((a) => {
+            rows.push({
+                key: a.apiName, isSub: false, label: a.label, apiName: a.apiName, kind: a.kind,
+                agentId: a.setting ? a.setting.agentApiName : a.apiName, status: status(a.setting),
+                api: a.apiName, sub: '', rowClass: ''
+            });
+            (a.subagentSettings || []).forEach((s) => {
+                rows.push({
+                    key: a.apiName + '|' + s.agentApiName, isSub: true, kind: 'Subagent',
+                    agentId: s.agentApiName, status: status(s), api: a.apiName, sub: s.agentApiName, rowClass: 'subagent-row'
+                });
+            });
+        });
+        return rows;
     }
 
     get hasAgents() {
@@ -227,19 +239,22 @@ export default class AgentLedgerSetup extends NavigationMixin(LightningElement) 
     // ── Agents ──
 
     handleEditAgent(event) {
-        this.openAgent(event.currentTarget.dataset.api);
+        this.openAgent(event.currentTarget.dataset.api, event.currentTarget.dataset.sub);
     }
 
-    openAgent(apiName) {
+    /** Open an agent's settings, or, with subagentId, one of its subagents' settings. */
+    openAgent(apiName, subagentId) {
         const agent = this.data.agents.find((a) => a.apiName === apiName);
         if (!agent) {
             return;
         }
         this.selectedAgent = apiName;
-        const s = agent.setting || {};
+        const sub = subagentId ? (agent.subagentSettings || []).find((x) => sameId(x.agentApiName, subagentId)) : null;
+        const s = (subagentId ? sub : agent.setting) || {};
         this.agentForm = {
             developerName: s.developerName || null,
-            label: agent.label,
+            isSubagent: !!subagentId,
+            label: subagentId ? agent.label + ': subagent settings' : agent.label,
             agentApiName: s.agentApiName || agent.apiName,
             agentforceAgent: agent.apiName,
             enabled: s.enabled !== false,
@@ -248,6 +263,38 @@ export default class AgentLedgerSetup extends NavigationMixin(LightningElement) 
             policyReference: s.policyReference || '',
             policyText: s.policyText || ''
         };
+    }
+
+    /** A new subagent setting for the open agent: its own Agent Id, mode and policy. */
+    handleAddSubagent() {
+        const agent = this.data.agents.find((a) => a.apiName === this.selectedAgent);
+        if (!agent) {
+            return;
+        }
+        this.agentForm = {
+            developerName: null,
+            isSubagent: true,
+            label: agent.label + ': new subagent settings',
+            agentApiName: agent.apiName + '_',
+            agentforceAgent: agent.apiName,
+            enabled: true,
+            mode: DEFAULT,
+            onLogFailure: DEFAULT,
+            policyReference: '',
+            policyText: ''
+        };
+    }
+
+    get instructionsTitle() {
+        return this.agentForm && this.agentForm.isSubagent ? 'Instructions for this subagent' : 'Instructions for this agent';
+    }
+
+    get saveAgentLabel() {
+        return this.agentForm && this.agentForm.isSubagent ? 'Save subagent settings' : 'Save agent settings';
+    }
+
+    get showAddSubagent() {
+        return this.agentForm && !this.agentForm.isSubagent;
     }
 
     handleAgentChange(event) {
@@ -299,7 +346,7 @@ export default class AgentLedgerSetup extends NavigationMixin(LightningElement) 
     }
 
     async handleSaveAgent() {
-        await this.save({ ...this.agentForm }, this.agentForm.label);
+        await this.save({ ...this.agentForm }, this.agentForm.label, this.agentForm.isSubagent);
     }
 
     // ── Auto-close ──
@@ -325,7 +372,7 @@ export default class AgentLedgerSetup extends NavigationMixin(LightningElement) 
 
     // ── Shared ──
 
-    async save(setting, what) {
+    async save(setting, what, isSubagent) {
         this.isSaving = true;
         try {
             // Send only the fields the server knows.
@@ -337,7 +384,7 @@ export default class AgentLedgerSetup extends NavigationMixin(LightningElement) 
             });
             await saveSetting({ setting: payload });
             this.toast(what + ' saved', 'Changes apply within a few seconds.', 'success');
-            this.pending[pendingKey(payload)] = { setting: payload, until: Date.now() + PENDING_FOR_MS };
+            this.pending[pendingKey(payload, isSubagent)] = { setting: payload, until: Date.now() + PENDING_FOR_MS, isSubagent: !!isSubagent };
             this.data = this.withPendingSaves(this.data);
             RELOAD_AFTER_SAVE_MS.forEach((ms) => {
                 // eslint-disable-next-line @lwc/lwc/no-async-operation
@@ -358,18 +405,35 @@ export default class AgentLedgerSetup extends NavigationMixin(LightningElement) 
         const now = Date.now();
         let result = data;
         Object.keys(this.pending).forEach((key) => {
-            const { setting, until } = this.pending[key];
+            const { setting, until, isSubagent } = this.pending[key];
             if (until < now) {
                 delete this.pending[key];
                 return;
             }
             if (key === 'Org_Default') {
                 result = { ...result, orgDefault: { ...result.orgDefault, ...setting } };
+            } else if (!isSubagent) {
+                result = {
+                    ...result,
+                    agents: (result.agents || []).map((a) => (a.apiName === setting.agentforceAgent
+                        ? { ...a, setting: { ...(a.setting || {}), ...setting } } : a))
+                };
             } else {
                 result = {
                     ...result,
-                    agents: (result.agents || []).map((a) => (a.apiName === key
-                        ? { ...a, setting: { ...(a.setting || {}), ...setting } } : a))
+                    agents: (result.agents || []).map((a) => {
+                        if (a.apiName !== setting.agentforceAgent) {
+                            return a;
+                        }
+                        const subs = [...(a.subagentSettings || [])];
+                        const i = subs.findIndex((x) => sameId(x.agentApiName, setting.agentApiName));
+                        if (i >= 0) {
+                            subs[i] = { ...subs[i], ...setting };
+                        } else {
+                            subs.push({ ...setting });
+                        }
+                        return { ...a, subagentSettings: subs };
+                    })
                 };
             }
         });

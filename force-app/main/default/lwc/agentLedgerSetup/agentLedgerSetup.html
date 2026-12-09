@@ -142,12 +142,19 @@
                             <thead><tr><th>Agent</th><th>Type</th><th>Agent Id in actions</th><th>AgentLedger</th><th></th></tr></thead>
                             <tbody>
                                 <template for:each={agentRows} for:item="a">
-                                    <tr key={a.apiName}>
-                                        <td><strong>{a.label}</strong><div class="slds-text-color_weak">{a.apiName}</div></td>
+                                    <tr key={a.key} class={a.rowClass}>
+                                        <td>
+                                            <template lwc:if={a.isSub}>
+                                                <span class="subagent-label">↳ Subagent settings</span>
+                                            </template>
+                                            <template lwc:else>
+                                                <strong>{a.label}</strong><div class="slds-text-color_weak">{a.apiName}</div>
+                                            </template>
+                                        </td>
                                         <td>{a.kind}</td>
                                         <td>{a.agentId}</td>
                                         <td>{a.status}</td>
-                                        <td><lightning-button label="Edit" data-api={a.apiName} onclick={handleEditAgent}></lightning-button></td>
+                                        <td><lightning-button label="Edit" data-api={a.api} data-sub={a.sub} onclick={handleEditAgent}></lightning-button></td>
                                     </tr>
                                 </template>
                             </tbody>
@@ -167,7 +174,7 @@
                             <div class="form">
                                 <lightning-input label="Agent Id in actions" data-field="agentApiName" value={agentForm.agentApiName}
                                     onchange={handleAgentChange} disabled={readOnly} required
-                                    field-level-help="The value this agent passes as Agent Id to AgentLedger actions. Using the agent's API name is simplest."></lightning-input>
+                                    field-level-help="The value passed as Agent Id to AgentLedger actions. For the agent, its API name is simplest. For a subagent, add the subagent's name, for example Sales_Service_Agent_Quote."></lightning-input>
                                 <lightning-input type="toggle" label="Record this agent" data-field="enabled"
                                     checked={agentForm.enabled} onchange={handleAgentChange} disabled={readOnly}></lightning-input>
                                 <lightning-combobox label="Mode" data-field="mode" value={agentForm.mode} options={agentModeOptions}
@@ -181,8 +188,20 @@
                                     onchange={handleAgentChange} disabled={readOnly}
                                     field-level-help="Its fingerprint is recorded on every run, so a later change to the policy is visible."></lightning-textarea>
                             </div>
+                            <template lwc:if={showAddSubagent}>
+                                <div class="subagent-help slds-m-top_medium">
+                                    <h4 class="slds-text-title_bold">Subagent settings</h4>
+                                    <p class="slds-text-body_small slds-text-color_weak slds-m-vertical_xx-small">
+                                        One agent with several subagents? Give a subagent its own Agent Id, mode and policy:
+                                        add its settings here, then paste its own instructions into that subagent. Subagents
+                                        without their own settings use this agent's.
+                                    </p>
+                                    <lightning-button label="Add subagent settings" icon-name="utility:add"
+                                        onclick={handleAddSubagent} disabled={readOnly}></lightning-button>
+                                </div>
+                            </template>
                             <div class="instructions-block slds-m-top_medium">
-                                <h4 class="slds-text-title_bold">Instructions for this agent</h4>
+                                <h4 class="slds-text-title_bold">{instructionsTitle}</h4>
                                 <p class="slds-text-body_small slds-text-color_weak slds-m-vertical_xx-small">
                                     In Agentforce Builder, add these as a new instruction on each subagent that uses
                                     AgentLedger actions, next to its own instructions. If those name the standard Get,
@@ -194,7 +213,7 @@
                                     onclick={handleCopyInstructions} class="slds-m-top_x-small"></lightning-button>
                             </div>
                             <div class="slds-m-top_small">
-                                <lightning-button variant="brand" label="Save agent settings" onclick={handleSaveAgent}
+                                <lightning-button variant="brand" label={saveAgentLabel} onclick={handleSaveAgent}
                                     disabled={readOnly}></lightning-button>
                                 <lightning-button label="Close" onclick={handleCloseAgent} class="slds-m-left_small"></lightning-button>
                             </div>

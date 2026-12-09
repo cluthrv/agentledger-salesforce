@@ -58,3 +58,17 @@
 .sample {
     max-width: 48rem;
 }
+
+.subagent-row td {
+    background: var(--slds-g-color-neutral-base-95, #f8f8f8);
+}
+.subagent-label {
+    padding-left: 1rem;
+    color: var(--slds-g-color-neutral-base-30, #444);
+}
+.subagent-help {
+    max-width: 48rem;
+    padding: 0.75rem;
+    border: 1px dashed var(--slds-g-color-border-base-1, #c9c9c9);
+    border-radius: 0.25rem;
+}
