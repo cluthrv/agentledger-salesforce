@@ -60,7 +60,7 @@ public with sharing class AgentLedgerSettings {
         if (agentRecord != null) {
             r.enabled = agentRecord.Enabled__c;
             if (String.isNotBlank(agentRecord.Mode__c)) {
-                r.mode = agentRecord.Mode__c;
+                r.mode = effectiveMode(agentRecord.Mode__c);
             }
             if (String.isNotBlank(agentRecord.On_Log_Failure__c)) {
                 r.onLogFailure = agentRecord.On_Log_Failure__c;
@@ -85,7 +85,7 @@ public with sharing class AgentLedgerSettings {
         }
         r.enabled = org.Enabled__c;
         if (String.isNotBlank(org.Mode__c)) {
-            r.mode = org.Mode__c;
+            r.mode = effectiveMode(org.Mode__c);
         }
         r.onLogFailure = org.On_Log_Failure__c;
         if (org.Auto_Close_Minutes__c != null && org.Auto_Close_Minutes__c > 0) {
@@ -102,6 +102,16 @@ public with sharing class AgentLedgerSettings {
         r.policyReference = org.Policy_Reference__c;
         r.policyText = org.Policy_Text__c;
         return r;
+    }
+
+    /**
+     * The mode a run is recorded in. Anchoring is not built yet, so a setting
+     * of Tamper-Evident + Anchored records Tamper-Evident runs rather than
+     * labelling runs as anchored when they are not.
+     */
+    @TestVisible
+    private static String effectiveMode(String mode) {
+        return mode == MODE_ANCHORED ? MODE_TAMPER_EVIDENT : mode;
     }
 
     private static List<AgentLedger_Setting__mdt> records() {

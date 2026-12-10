@@ -22,6 +22,8 @@ public with sharing class AgentLedgerActivityController {
         @AuraEnabled public Integer steps;
         @AuraEnabled public String relatedRecordId;
         @AuraEnabled public String relatedObject;
+        /** The related record's name, when the user can see it. */
+        @AuraEnabled public String relatedName;
         @AuraEnabled public String agentVersion;
     }
 
@@ -59,7 +61,9 @@ public with sharing class AgentLedgerActivityController {
             + ' ORDER BY Start_Time__c DESC LIMIT :rowLimit';
 
         List<RunRow> rows = new List<RunRow>();
-        for (Agent_Audit_Session__c r : (List<Agent_Audit_Session__c>) Database.queryWithBinds(soql, binds, AccessLevel.SYSTEM_MODE)) {
+        List<Agent_Audit_Session__c> runs = (List<Agent_Audit_Session__c>) Database.queryWithBinds(soql, binds, AccessLevel.SYSTEM_MODE);
+        Map<Id, String> names = recordNames(runs);
+        for (Agent_Audit_Session__c r : runs) {
             RunRow row = new RunRow();
             row.runId = r.Id;
             row.name = r.Name;
@@ -74,9 +78,72 @@ public with sharing class AgentLedgerActivityController {
             row.steps = r.Record_Count__c == null ? 0 : r.Record_Count__c.intValue();
             row.relatedRecordId = r.Related_Record_Id__c;
             row.relatedObject = r.Related_Object__c;
+            row.relatedName = relatedId(r) == null ? null : names.get(relatedId(r));
             row.agentVersion = r.Agent_Version__c;
             rows.add(row);
         }
         return rows;
+    }
+
+    private static Id relatedId(Agent_Audit_Session__c run) {
+        try {
+            return String.isBlank(run.Related_Record_Id__c) ? null : Id.valueOf(run.Related_Record_Id__c);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * Names of the runs' related records, read as the user: a record the user
+     * cannot see keeps showing its Id. One query per object type.
+     */
+    @TestVisible
+    private static Map<Id, String> recordNames(List<Agent_Audit_Session__c> runs) {
+        Map<Schema.SObjectType, Set<Id>> idsByType = new Map<Schema.SObjectType, Set<Id>>();
+        for (Agent_Audit_Session__c r : runs) {
+            Id recordId = relatedId(r);
+            if (recordId == null) {
+                continue;
+            }
+            Schema.SObjectType t = recordId.getSObjectType();
+            if (!idsByType.containsKey(t)) {
+                idsByType.put(t, new Set<Id>());
+            }
+            idsByType.get(t).add(recordId);
+        }
+        Map<Id, String> names = new Map<Id, String>();
+        for (Schema.SObjectType t : idsByType.keySet()) {
+            String nameField = nameFieldOf(t);
+            if (nameField == null) {
+                continue;
+            }
+            Boolean isCase = t == Case.SObjectType;
+            Set<Id> ids = idsByType.get(t);
+            String soql = 'SELECT Id, ' + nameField + (isCase ? ', Subject' : '') + ' FROM ' + t.getDescribe().getName()
+                + ' WHERE Id IN :ids';
+            try {
+                for (SObject rec : Database.queryWithBinds(soql, new Map<String, Object>{ 'ids' => ids }, AccessLevel.USER_MODE)) {
+                    String name = String.valueOf(rec.get(nameField));
+                    if (isCase && rec.get('Subject') != null) {
+                        name += ' ' + String.valueOf(rec.get('Subject'));
+                    }
+                    names.put(rec.Id, name);
+                }
+            } catch (Exception e) {
+                // No access to the object or its name field: the Id is shown instead.
+                continue;
+            }
+        }
+        return names;
+    }
+
+    private static String nameFieldOf(Schema.SObjectType t) {
+        for (Schema.SObjectField f : t.getDescribe().fields.getMap().values()) {
+            Schema.DescribeFieldResult d = f.getDescribe();
+            if (d.isNameField()) {
+                return d.getName();
+            }
+        }
+        return null;
     }
 }

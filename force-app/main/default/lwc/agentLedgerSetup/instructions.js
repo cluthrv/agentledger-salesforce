@@ -13,8 +13,8 @@ export function agentInstructions({ agentId, policyReference }) {
     return [
         `AgentLedger activity log. Follow these rules in addition to your other instructions. Use Agent Id "${id}" in every AgentLedger action, and pass the Session Id returned by the first AgentLedger action to every later AgentLedger action.`,
         '- To read a record, use "Get Record (AgentLedger)".',
-        '- To change a record, use ONLY "Update Record (AgentLedger)"; to create one, use ONLY "Create Record (AgentLedger)". Always include your reasoning.',
-        '- Whenever you check a rule or criterion, call "Record Agent Action" with Action Type "Validation": the result and the actual value in Output Result, why in Reasoning, and the record\'s Id as Related Record Id.',
+        '- To change a record, use ONLY "Update Record (AgentLedger)"; to create one, use ONLY "Create Record (AgentLedger)". Always include your reasoning. These actions log the change themselves: do not also report it with "Record Agent Action".',
+        '- Whenever you check a rule or criterion, call "Record Agent Action" with Action Type "Validation": in Output Result, start with "Met" if the criterion is true for this record or "Not met" if it is not, then the actual value; why in Reasoning, and the record\'s Id as Related Record Id.',
         '- When you reach a decision or recommendation, call "Record Agent Action" with Action Type "Decision" or "Recommendation": the outcome in Output Result and why in Reasoning.' + policyRule,
         '- When you hand off to a person or escalate, call "Record Agent Action" with Action Type "Escalation" saying to whom and why.',
         '- When you have finished the task, call "Seal AgentLedger Session" before your final reply.'

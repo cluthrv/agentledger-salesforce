@@ -391,6 +391,29 @@ org, RecordAuditTrailController was deleted, while the Start and Verify
 actions and their classes (which reference each other) stayed. An admin can
 delete them after removing them from any agent.
 
+### 6.10 First run (0.1.0-12)
+
+A fresh install was walked through as a new admin would. Changes:
+
+- **Getting started checklist** on the Setup page: permission sets assigned,
+  org settings saved, component added (not checkable from Apex, so marked as a
+  manual step), an agent connected, a first agent run, auto-close on.
+- **Sample run**: a sealed, tamper-evident run on an Account named
+  "AgentLedger Sample Co" (lookup, decision, a real Rating change), so the
+  timeline, Verify and Export can be tried before an agent is connected. The
+  Account is read and written in USER_MODE like any business record; sample
+  runs use the Agent Id `agentledger-sample`, are not counted as agent runs,
+  and can be removed from the Setup page.
+- **Tamper-Evident + Anchored hidden** until anchoring is built. A saved
+  Anchored setting now records Tamper-Evident runs, so no run claims an anchor
+  it does not have.
+- **Permission sets on install:** considered assigning AgentLedger Admin to the
+  installer in a post-install script, but unlocked packages do not support
+  them. Not needed: installed for admins only, admins already have access to
+  the app and its objects.
+- A test that created users after a Case failed with mixed DML in a fresh
+  scratch org; it now creates them in their own context.
+
 ## 7. Anchoring
 
 | Provider | How | Notes |

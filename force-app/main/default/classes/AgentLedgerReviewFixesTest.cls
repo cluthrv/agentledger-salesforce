@@ -104,9 +104,12 @@ private class AgentLedgerReviewFixesTest {
             Email = 'agentledger.activity@example.com', LastName = 'Activity', Alias = 'alact',
             TimeZoneSidKey = me.TimeZoneSidKey, LocaleSidKey = me.LocaleSidKey,
             LanguageLocaleKey = me.LanguageLocaleKey, EmailEncodingKey = me.EmailEncodingKey);
-        insert other;
-        insert new PermissionSetAssignment(AssigneeId = other.Id,
-            PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'AgentLedger_User' LIMIT 1].Id);
+        // Setup objects in their own context, after the Case (avoids mixed DML).
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            insert other;
+            insert new PermissionSetAssignment(AssigneeId = other.Id,
+                PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'AgentLedger_User' LIMIT 1].Id);
+        }
 
         System.runAs(other) {
             System.assertEquals(0, AgentLedgerActivityController.getRuns(null, null, null, null).size(),

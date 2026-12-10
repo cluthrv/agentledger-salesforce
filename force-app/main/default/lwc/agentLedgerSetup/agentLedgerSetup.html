@@ -14,8 +14,56 @@
                 </div>
             </template>
 
+            <!-- Getting started -->
+            <lightning-card title={checklistTitle} icon-name="utility:steps">
+                <div class="slds-p-horizontal_medium">
+                    <template lwc:if={showChecklist}>
+                        <ol class="checklist">
+                            <template for:each={checklistSteps} for:item="s">
+                                <li key={s.key} class="step">
+                                    <lightning-icon icon-name={s.icon} size="x-small" variant={s.variant}
+                                        alternative-text={s.state} class="slds-m-right_small"></lightning-icon>
+                                    <div>
+                                        <div class={s.textClass}>{s.label}</div>
+                                        <div class="slds-text-body_small slds-text-color_weak">{s.help}</div>
+                                    </div>
+                                </li>
+                            </template>
+                        </ol>
+                    </template>
+                    <template lwc:else>
+                        <p class="slds-text-color_weak">All set: your agents are recorded. Steps you did by hand,
+                            such as adding the component to record pages, are not checked here.</p>
+                    </template>
+
+                    <div class="sample slds-box slds-m-top_medium">
+                        <div class="slds-text-title_bold">See it before connecting an agent</div>
+                        <p class="slds-text-body_small slds-m-vertical_xx-small">
+                            Create a sample run on an Account named "AgentLedger Sample Co": a lookup, a decision and a
+                            field change, sealed and tamper-evident. It appears below, as it will on your record pages:
+                            open a step's Details, then try Verify and Export.
+                        </p>
+                        <lightning-button label="Create a sample run" icon-name="utility:add" onclick={handleCreateSample}
+                            disabled={sampleDisabled}></lightning-button>
+                        <template lwc:if={sampleAccountId}>
+                            <lightning-button label="Open the sample Account" icon-name="utility:open" onclick={handleOpenSample}
+                                class="slds-m-left_small"></lightning-button>
+                        </template>
+                        <template lwc:if={hasSampleRuns}>
+                            <lightning-button label={removeSampleLabel} onclick={handleRemoveSample} disabled={readOnly}
+                                class="slds-m-left_small"></lightning-button>
+                        </template>
+                        <template lwc:if={showSampleTimeline}>
+                            <div class="sample-timeline slds-m-top_small">
+                                <c-record-audit-trail record-id={sampleAccountId}></c-record-audit-trail>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </lightning-card>
+
             <!-- Health -->
-            <lightning-card title="Health" icon-name="utility:heart">
+            <lightning-card title="Health" icon-name="utility:heart" class="slds-m-top_medium">
                 <div class="slds-p-horizontal_medium">
                     <div class="tiles">
                         <div class="tile"><div class="n">{health.totalRuns}</div><div>runs</div></div>
@@ -33,8 +81,8 @@
                             class="slds-m-left_small"></lightning-button>
                     </div>
                     <p class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small">
-                        Turn auto-close off before upgrading AgentLedger and on again afterwards: Salesforce does not
-                        deploy Apex while a scheduled job is pending.
+                        Package upgrades keep it running. Deploying from source instead? Salesforce does not deploy Apex
+                        while a scheduled job is pending: scripts/deploy.mjs turns auto-close off and on again for you.
                     </p>
 
                     <h3 class="slds-text-title_caps slds-m-top_medium slds-m-bottom_x-small">Permission sets</h3>
@@ -86,8 +134,7 @@
                             disabled={readOnly}></lightning-button>
                     </div>
                     <p class="slds-text-body_small slds-text-color_weak slds-m-top_small">
-                        Coming next: watched objects (catch changes made outside AgentLedger), retention, and anchoring
-                        to an RFC 3161 timestamp authority.
+                        Coming next: retention, and anchoring to an RFC 3161 timestamp authority.
                     </p>
                 </div>
             </lightning-card>
@@ -100,12 +147,19 @@
                             <thead><tr><th>Agent</th><th>Type</th><th>Agent Id in actions</th><th>AgentLedger</th><th></th></tr></thead>
                             <tbody>
                                 <template for:each={agentRows} for:item="a">
-                                    <tr key={a.apiName}>
-                                        <td><strong>{a.label}</strong><div class="slds-text-color_weak">{a.apiName}</div></td>
+                                    <tr key={a.key} class={a.rowClass}>
+                                        <td>
+                                            <template lwc:if={a.isSub}>
+                                                <span class="subagent-label">↳ Subagent settings</span>
+                                            </template>
+                                            <template lwc:else>
+                                                <strong>{a.label}</strong><div class="slds-text-color_weak">{a.apiName}</div>
+                                            </template>
+                                        </td>
                                         <td>{a.kind}</td>
                                         <td>{a.agentId}</td>
                                         <td>{a.status}</td>
-                                        <td><lightning-button label="Edit" data-api={a.apiName} onclick={handleEditAgent}></lightning-button></td>
+                                        <td><lightning-button label="Edit" data-api={a.api} data-sub={a.sub} onclick={handleEditAgent}></lightning-button></td>
                                     </tr>
                                 </template>
                             </tbody>
@@ -125,7 +179,7 @@
                             <div class="form">
                                 <lightning-input label="Agent Id in actions" data-field="agentApiName" value={agentForm.agentApiName}
                                     onchange={handleAgentChange} disabled={readOnly} required
-                                    field-level-help="The value this agent passes as Agent Id to AgentLedger actions. Using the agent's API name is simplest."></lightning-input>
+                                    field-level-help="The value passed as Agent Id to AgentLedger actions. For the agent, its API name is simplest. For a subagent, add the subagent's name, for example Sales_Service_Agent_Quote."></lightning-input>
                                 <lightning-input type="toggle" label="Record this agent" data-field="enabled"
                                     checked={agentForm.enabled} onchange={handleAgentChange} disabled={readOnly}></lightning-input>
                                 <lightning-combobox label="Mode" data-field="mode" value={agentForm.mode} options={agentModeOptions}
@@ -139,20 +193,27 @@
                                     onchange={handleAgentChange} disabled={readOnly}
                                     field-level-help="Its fingerprint is recorded on every run, so a later change to the policy is visible."></lightning-textarea>
                             </div>
+                            <template lwc:if={showAddSubagent}>
+                                <div class="subagent-help slds-m-top_medium">
+                                    <h4 class="slds-text-title_bold">Subagent settings</h4>
+                                    <p class="slds-text-body_small slds-text-color_weak slds-m-vertical_xx-small">
+                                        One agent with several subagents? Give a subagent its own Agent Id, mode and policy:
+                                        add its settings here, then paste its own instructions into that subagent. Subagents
+                                        without their own settings use this agent's.
+                                    </p>
+                                    <lightning-button label="Add subagent settings" icon-name="utility:add"
+                                        onclick={handleAddSubagent} disabled={readOnly}></lightning-button>
+                                </div>
+                            </template>
                             <div class="instructions-block slds-m-top_medium">
-                                <h4 class="slds-text-title_bold">Instructions for this agent</h4>
-                                <p class="slds-text-body_small slds-text-color_weak slds-m-vertical_xx-small">
-                                    In Agentforce Builder, add these as a new instruction on each subagent that uses
-                                    AgentLedger actions, next to its own instructions. If those name the standard Get,
-                                    Update or Create Record actions, change them to the AgentLedger ones. Save these
-                                    settings too, so the Agent Id below is recognised.
-                                </p>
+                                <h4 class="slds-text-title_bold">{instructionsTitle}</h4>
+                                <p class="slds-text-body_small slds-text-color_weak slds-m-vertical_xx-small">{instructionsHelp}</p>
                                 <textarea class="instructions" readonly rows="16" lwc:dom="manual"></textarea>
                                 <lightning-button label="Copy instructions" icon-name="utility:copy"
                                     onclick={handleCopyInstructions} class="slds-m-top_x-small"></lightning-button>
                             </div>
                             <div class="slds-m-top_small">
-                                <lightning-button variant="brand" label="Save agent settings" onclick={handleSaveAgent}
+                                <lightning-button variant="brand" label={saveAgentLabel} onclick={handleSaveAgent}
                                     disabled={readOnly}></lightning-button>
                                 <lightning-button label="Close" onclick={handleCloseAgent} class="slds-m-left_small"></lightning-button>
                             </div>

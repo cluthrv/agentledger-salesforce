@@ -50,7 +50,8 @@ private class AgentLedgerSettingsTest {
         System.assertEquals('AgentLedger_TSA', org.anchorNamedCredential);
 
         AgentLedgerSettings.Resolved caseAgent = AgentLedgerSettings.forAgent('  case-escalation-agent ');
-        System.assertEquals('Anchored', caseAgent.mode, 'agent record matched case-insensitively and trimmed');
+        System.assertEquals('Tamper_Evident', caseAgent.mode,
+            'agent record matched case-insensitively and trimmed; Anchored records Tamper-Evident until anchoring exists');
         System.assert(!caseAgent.rollBackOnLogFailure(), 'explicit Continue wins over the mode default');
         System.assertEquals(45, caseAgent.autoCloseMinutes, 'org-wide settings still come from Org_Default');
 

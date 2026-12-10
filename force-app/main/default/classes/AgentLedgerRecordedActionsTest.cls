@@ -97,7 +97,7 @@ private class AgentLedgerRecordedActionsTest {
     }
 
     @isTest
-    static void invalidRequestsChangeNothingAndLogNothing() {
+    static void invalidRequestsChangeNothingAndAreLoggedAsErrors() {
         settings('Activity_Log', null);
         Case c = newCase();
 
@@ -113,7 +113,46 @@ private class AgentLedgerRecordedActionsTest {
         System.assert(!badDate.success);
 
         System.assertEquals('New', [SELECT Status FROM Case WHERE Id = :c.Id].Status);
-        System.assertEquals(0, [SELECT COUNT() FROM Agent_Audit_Record__c]);
+        // Each failed attempt is in the log as an Error, and no change is.
+        List<Agent_Audit_Record__c> entries = [SELECT Action_Type__c, Summary__c, Target_Object__c FROM Agent_Audit_Record__c];
+        System.assertEquals(3, entries.size());
+        for (Agent_Audit_Record__c e : entries) {
+            System.assertEquals('Error', e.Action_Type__c);
+            System.assert(e.Summary__c.startsWith('Update Record failed: '), e.Summary__c);
+            System.assertEquals('Case', e.Target_Object__c);
+        }
+    }
+
+    @isTest
+    static void aFailedReadIsLoggedAndPrivacySettingsHideTheErrorText() {
+        settings('Activity_Log', null);
+        Case c = newCase();
+        GetRecordAgentLedgerAction.Request get = new GetRecordAgentLedgerAction.Request();
+        get.recordId = c.Id;
+        get.agentId = AGENT;
+        get.fields = 'Status, Stage';
+        get.reasoning = 'Check the case status.';
+        System.assert(!GetRecordAgentLedgerAction.execute(new List<GetRecordAgentLedgerAction.Request>{ get })[0].success);
+        Agent_Audit_Record__c failed = [SELECT Action_Type__c, Capture_Method__c, Reasoning__c, Input_Context__c, Output_Result__c,
+                                        Audit_Session__r.Related_Record_Id__c FROM Agent_Audit_Record__c];
+        System.assertEquals('Error', failed.Action_Type__c);
+        System.assertEquals('Recorded_Action', failed.Capture_Method__c);
+        System.assertEquals('Check the case status.', failed.Reasoning__c);
+        System.assertEquals('Fields: Status, Stage', failed.Input_Context__c);
+        System.assert(failed.Output_Result__c.contains('no field named Stage'), failed.Output_Result__c);
+        System.assertEquals(String.valueOf(c.Id), failed.Audit_Session__r.Related_Record_Id__c, 'logged in the run for this record');
+
+        // When some values must not be stored, the error text is not kept: it can quote a value.
+        settings('Activity_Log', '"Never_Store_Fields__c":"Case.Description"');
+        System.assert(!GetRecordAgentLedgerAction.execute(new List<GetRecordAgentLedgerAction.Request>{ get })[0].success);
+        Agent_Audit_Record__c hidden = [SELECT Output_Result__c FROM Agent_Audit_Record__c ORDER BY Sequence_Number__c DESC LIMIT 1];
+        System.assert(!hidden.Output_Result__c.contains('Stage'), hidden.Output_Result__c);
+
+        // An agent with AgentLedger turned off logs nothing.
+        Integer before = [SELECT COUNT() FROM Agent_Audit_Record__c];
+        get.agentId = 'off-agent';
+        System.assert(!GetRecordAgentLedgerAction.execute(new List<GetRecordAgentLedgerAction.Request>{ get })[0].success);
+        System.assertEquals(before, [SELECT COUNT() FROM Agent_Audit_Record__c]);
     }
 
     @isTest

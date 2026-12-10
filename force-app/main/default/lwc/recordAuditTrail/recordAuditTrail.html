@@ -86,11 +86,14 @@
                     <ol class="entries">
                         <template for:each={run.entries} for:item="entry">
                             <li key={entry.entryId} class="entry">
-                                <lightning-icon icon-name={entry.icon} size="x-small" class="entry-icon"
+                                <lightning-icon icon-name={entry.icon} size="x-small" class="entry-icon" variant={entry.iconVariant}
                                     alternative-text={entry.typeLabel}></lightning-icon>
                                 <div class="entry-body">
                                     <div class="entry-line">
                                         <span class="entry-type">{entry.typeLabel}</span>
+                                        <template lwc:if={entry.outcomeLabel}>
+                                            <span class={entry.outcomeClass}>{entry.outcomeLabel}</span>
+                                        </template>
                                         <span class="entry-summary">{entry.summaryText}</span>
                                     </div>
                                     <div class="slds-text-body_small slds-text-color_weak">

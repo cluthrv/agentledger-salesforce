@@ -93,6 +93,15 @@ public with sharing class GetRecordAgentLedgerAction {
             } catch (Exception e) {
                 res.success = false;
                 res.errorMessage = e.getMessage();
+                AgentLedgerRecordSupport.Failure f = new AgentLedgerRecordSupport.Failure();
+                f.sessionId = req.sessionId;
+                f.agentId = req.agentId;
+                f.recordId = req.recordId;
+                f.action = 'Get Record';
+                f.reasoning = req.reasoning;
+                f.requested = String.isBlank(req.fields) ? 'Fields: all accessible' : 'Fields: ' + req.fields;
+                f.message = e.getMessage();
+                AgentLedgerRecordSupport.logFailure(f);
             }
             results.add(res);
         }

@@ -151,7 +151,10 @@ check('fail.logFailureRollsBack', c.success == false && [SELECT Status__c FROM H
 CreateRecordAgentLedgerAction.Result d = create('HardenTE', 'Hardening_Item__c', '{"Name":"Should not exist"}', null, 'FORCE_LOG_FAILURE create');
 check('fail.logFailureNoCreate', d.success == false && [SELECT COUNT() FROM Hardening_Item__c WHERE Name = 'Should not exist'] == 0, d);
 
-check('fail.nothingLogged', [SELECT COUNT() FROM Agent_Audit_Record__c] == entriesBefore, [SELECT COUNT() FROM Agent_Audit_Record__c] - entriesBefore);
+// The two refused updates are logged as Error entries; the forced log failures add nothing.
+Integer added = [SELECT COUNT() FROM Agent_Audit_Record__c] - entriesBefore;
+Integer errors = [SELECT COUNT() FROM Agent_Audit_Record__c WHERE Action_Type__c = 'Error' AND Summary__c LIKE 'Update Record failed%' AND Target_Record_Id__c = :String.valueOf(item.Id)];
+check('fail.onlyRefusalsLoggedAsErrors', added == 2 && errors == 2, 'added ' + added + ', errors ' + errors);
 
 UpdateRecordAgentLedgerAction.Result e = upd('HardenALC', item.Id, '{"Status__c": "Kept"}', null, 'FORCE_LOG_FAILURE activity log, continue');
 check('fail.continueKeepsChange', e.success == true && e.logged == false && [SELECT Status__c FROM Hardening_Item__c WHERE Id = :item.Id].Status__c == 'Kept', e);

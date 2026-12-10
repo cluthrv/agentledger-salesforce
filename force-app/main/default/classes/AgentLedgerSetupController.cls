@@ -2,7 +2,8 @@
  * AgentLedgerSetupController
  *
  * Data and actions for the AgentLedger Setup page: org-wide settings, settings
- * per Agentforce agent, health, and the auto-close job.
+ * per Agentforce agent (and per subagent, when an agent's subagents pass their
+ * own Agent Ids), health, and the auto-close job.
  *
  * Settings are custom metadata (AgentLedger_Setting__mdt), saved through the
  * Metadata API, so they deploy between sandboxes and production like any other
@@ -29,6 +30,8 @@ public with sharing class AgentLedgerSetupController {
         @AuraEnabled public String apiName;
         @AuraEnabled public String kind;
         @AuraEnabled public SettingView setting;
+        /** Settings for this agent's subagents: other Agent Ids mapped to this agent. */
+        @AuraEnabled public List<SettingView> subagentSettings = new List<SettingView>();
     }
 
     public class Health {
@@ -42,8 +45,19 @@ public with sharing class AgentLedgerSetupController {
         @AuraEnabled public Map<String, Integer> permissionSetUsers = new Map<String, Integer>();
     }
 
+    /** Getting started: what a new admin still has to do. */
+    public class Checklist {
+        @AuraEnabled public Boolean orgSaved = false;
+        @AuraEnabled public Boolean agentConnected = false;
+        @AuraEnabled public Integer agentRuns = 0;
+        @AuraEnabled public Integer sampleRuns = 0;
+        /** The sample Account, while a sample run exists, so the page can link to it. */
+        @AuraEnabled public Id sampleAccountId;
+    }
+
     public class SetupData {
         @AuraEnabled public Boolean canEdit;
+        @AuraEnabled public Checklist checklist;
         @AuraEnabled public SettingView orgDefault;
         @AuraEnabled public List<AgentView> agents = new List<AgentView>();
         @AuraEnabled public List<SettingView> otherAgentSettings = new List<SettingView>();
@@ -60,43 +74,98 @@ public with sharing class AgentLedgerSetupController {
         data.canEdit = canEdit();
         List<AgentLedger_Setting__mdt> records = recordsForTest != null ? recordsForTest : AgentLedger_Setting__mdt.getAll().values();
 
-        Map<String, SettingView> byAgentKey = new Map<String, SettingView>();
+        List<SettingView> agentSettings = new List<SettingView>();
         for (AgentLedger_Setting__mdt rec : records) {
             SettingView v = toView(rec);
             if (rec.DeveloperName == AgentLedgerSettings.ORG_DEFAULT) {
                 data.orgDefault = v;
             } else {
-                if (String.isNotBlank(rec.Agentforce_Agent__c)) {
-                    byAgentKey.put(rec.Agentforce_Agent__c.toLowerCase(), v);
-                }
-                if (String.isNotBlank(rec.Agent_Api_Name__c) && !byAgentKey.containsKey(rec.Agent_Api_Name__c.toLowerCase())) {
-                    byAgentKey.put(rec.Agent_Api_Name__c.toLowerCase(), v);
-                }
+                agentSettings.add(v);
             }
         }
-        if (data.orgDefault == null) {
+        Boolean orgSaved = data.orgDefault != null;
+        if (!orgSaved) {
             data.orgDefault = defaultOrgView();
         }
 
-        Set<SettingView> used = new Set<SettingView>();
         for (BotDefinition bot : [SELECT DeveloperName, MasterLabel, Type FROM BotDefinition ORDER BY MasterLabel]) {
             AgentView a = new AgentView();
             a.label = bot.MasterLabel;
             a.apiName = bot.DeveloperName;
             a.kind = bot.Type == 'InternalCopilot' ? 'Employee agent' : 'Service agent';
-            a.setting = byAgentKey.get(bot.DeveloperName.toLowerCase());
-            if (a.setting != null) {
-                used.add(a.setting);
-            }
             data.agents.add(a);
         }
-        for (SettingView v : byAgentKey.values()) {
-            if (!used.contains(v) && !data.otherAgentSettings.contains(v)) {
-                data.otherAgentSettings.add(v);
+        data.otherAgentSettings = attachSettings(data.agents, agentSettings);
+        data.health = health();
+
+        Checklist c = new Checklist();
+        c.orgSaved = orgSaved;
+        c.agentConnected = !agentSettings.isEmpty();
+        c.sampleRuns = AgentLedgerSample.count();
+        c.agentRuns = data.health.totalRuns - c.sampleRuns;
+        if (c.sampleRuns > 0) {
+            c.sampleAccountId = AgentLedgerSample.accountId();
+        }
+        data.checklist = c;
+        return data;
+    }
+
+    /**
+     * Attach settings to agents. A setting belongs to the agent it names in
+     * Agentforce Agent, or, failing that, to the agent whose API name is its
+     * Agent Id. The setting whose Agent Id is the agent's API name (or the first
+     * one) is the agent's own; the others are its subagents' settings. Returns
+     * the settings that match no agent.
+     */
+    @TestVisible
+    private static List<SettingView> attachSettings(List<AgentView> agents, List<SettingView> settings) {
+        Map<String, AgentView> byName = new Map<String, AgentView>();
+        for (AgentView a : agents) {
+            byName.put(a.apiName.toLowerCase(), a);
+        }
+        List<SettingView> unmatched = new List<SettingView>();
+        for (SettingView v : settings) {
+            String key = String.isNotBlank(v.agentforceAgent) ? v.agentforceAgent
+                : (String.isNotBlank(v.agentApiName) ? v.agentApiName : '');
+            AgentView a = byName.get(key.trim().toLowerCase());
+            if (a == null) {
+                unmatched.add(v);
+            } else {
+                a.subagentSettings.add(v);
             }
         }
-        data.health = health();
-        return data;
+        for (AgentView a : agents) {
+            Integer own = 0;
+            for (Integer i = 0; i < a.subagentSettings.size(); i++) {
+                String id = a.subagentSettings[i].agentApiName;
+                if (id != null && id.trim().equalsIgnoreCase(a.apiName)) {
+                    own = i;
+                    break;
+                }
+            }
+            if (!a.subagentSettings.isEmpty()) {
+                a.setting = a.subagentSettings.remove(own);
+            }
+        }
+        return unmatched;
+    }
+
+    /** Create a sample run on a sample Account; returns the Account's Id. */
+    @AuraEnabled
+    public static Id createSampleRun() {
+        requireEditor();
+        try {
+            return AgentLedgerSample.createRun();
+        } catch (DmlException e) {
+            throw new AuraHandledException('Could not create the sample: ' + e.getDmlMessage(0));
+        }
+    }
+
+    /** Remove all sample runs; returns how many were removed. The sample Account is kept. */
+    @AuraEnabled
+    public static Integer removeSampleRuns() {
+        requireEditor();
+        return AgentLedgerSample.removeRuns();
     }
 
     /**

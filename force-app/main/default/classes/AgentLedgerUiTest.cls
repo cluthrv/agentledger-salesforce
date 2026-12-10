@@ -147,6 +147,43 @@ private class AgentLedgerUiTest {
         System.assertEquals('Verified', row.integrity);
         System.assertEquals(1, row.steps);
         System.assertEquals('Case', row.relatedObject);
+        Case named = [SELECT CaseNumber, Subject FROM Case WHERE Id = :c.Id];
+        System.assertEquals(named.CaseNumber + (named.Subject == null ? '' : ' ' + named.Subject), row.relatedName,
+            'the page shows the record, not its Id');
+    }
+
+    @isTest
+    static void subagentSettingsAreListedUnderTheirAgent() {
+        AgentLedgerSetupController.AgentView combined = new AgentLedgerSetupController.AgentView();
+        combined.apiName = 'Sales_Service_Agent';
+        AgentLedgerSetupController.AgentView solo = new AgentLedgerSetupController.AgentView();
+        solo.apiName = 'Case_Agent';
+        List<AgentLedgerSetupController.SettingView> settings = new List<AgentLedgerSetupController.SettingView>{
+            settingView('Sales_Service_Agent_Quote', 'Sales_Service_Agent', 'Tamper_Evident'),
+            settingView('Sales_Service_Agent', 'Sales_Service_Agent', null),
+            settingView('Sales_Service_Agent_Case', 'Sales_Service_Agent', null),
+            settingView('Case_Agent', null, null),
+            settingView('retired-agent', 'Retired_Agent', null)
+        };
+
+        List<AgentLedgerSetupController.SettingView> unmatched = AgentLedgerSetupController.attachSettings(
+            new List<AgentLedgerSetupController.AgentView>{ combined, solo }, settings);
+
+        System.assertEquals('Sales_Service_Agent', combined.setting.agentApiName, 'the agent keeps its own setting');
+        System.assertEquals(2, combined.subagentSettings.size(), 'the other Agent Ids are its subagents');
+        System.assertEquals('Sales_Service_Agent_Quote', combined.subagentSettings[0].agentApiName);
+        System.assertEquals('Case_Agent', solo.setting.agentApiName, 'matched by Agent Id when no agent is named');
+        System.assertEquals(0, solo.subagentSettings.size());
+        System.assertEquals(1, unmatched.size());
+        System.assertEquals('retired-agent', unmatched[0].agentApiName);
+    }
+
+    private static AgentLedgerSetupController.SettingView settingView(String agentId, String agentforceAgent, String mode) {
+        AgentLedgerSetupController.SettingView v = new AgentLedgerSetupController.SettingView();
+        v.agentApiName = agentId;
+        v.agentforceAgent = agentforceAgent;
+        v.mode = mode;
+        return v;
     }
 
     @isTest

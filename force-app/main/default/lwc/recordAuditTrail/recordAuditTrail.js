@@ -12,7 +12,7 @@ const TYPE_ICONS = {
     Decision: 'utility:approval',
     Human_Response: 'utility:user',
     Query: 'utility:search',
-    Validation: 'utility:check',
+    Validation: 'utility:rules',
     Calculation: 'utility:formula',
     Data_Change: 'utility:edit',
     Update: 'utility:edit',
@@ -21,6 +21,31 @@ const TYPE_ICONS = {
     Escalation: 'utility:priority',
     Tool_Call: 'utility:settings',
     Error: 'utility:warning'
+};
+
+/**
+ * A validation's outcome, read from the start of its result: "Met" or "Not met"
+ * (whether the criterion is true for the record), or the older "Passed" or
+ * "Failed". A criterion that is not met is never shown with a tick. Null when
+ * the result does not say.
+ */
+function validationOutcome(entry) {
+    if (entry.type !== 'Validation') {
+        return null;
+    }
+    const text = (entry.outputResult || '').trim().toLowerCase();
+    if (/^(failed|fail|not met|not passed)\b/.test(text)) {
+        return 'failed';
+    }
+    if (/^(passed|pass|met)\b/.test(text)) {
+        return 'passed';
+    }
+    return null;
+}
+
+const OUTCOME = {
+    passed: { icon: 'utility:success', variant: 'success', label: 'Met', css: 'outcome outcome-passed' },
+    failed: { icon: 'utility:error', variant: 'error', label: 'Not met', css: 'outcome outcome-failed' }
 };
 
 const STATUS_VARIANT = { Active: 'slds-theme_info', Closed: '', Incomplete: 'slds-theme_warning' };
@@ -193,27 +218,33 @@ export default class RecordAuditTrail extends LightningElement {
                 snapshotUrl: r.instructionsSnapshotId
                     ? '/lightning/r/Agent_Instructions_Snapshot__c/' + r.instructionsSnapshotId + '/view' : null,
                 runUrl: '/lightning/r/Agent_Audit_Session__c/' + r.runId + '/view',
-                entries: (r.entries || []).map((e) => ({
-                    ...e,
-                    icon: TYPE_ICONS[e.type] || 'utility:record',
-                    summaryText: e.summary || e.typeLabel,
-                    captureClass: 'capture ' + (e.detected ? 'capture-detected' : e.capturedByCode ? 'capture-code' : 'capture-agent'),
-                    isExpanded: this.expanded.has(e.entryId),
-                    toggleLabel: this.expanded.has(e.entryId) ? 'Hide details' : 'Details',
-                    hasFieldChanges: e.fieldChanges && e.fieldChanges.length > 0,
-                    fieldChangeRows: (e.fieldChanges || []).map((c, i) => ({
-                        key: e.entryId + '-' + i,
-                        label: (c.label || c.field) + (c.automatic ? ' (set automatically)' : ''),
-                        before: c.before == null ? '(blank)' : c.before,
-                        after: c.after == null ? '(blank)' : c.after
-                    })),
-                    hasHidden: e.hiddenFieldChanges > 0,
-                    hiddenLabel: e.hiddenFieldChanges === 1
-                        ? '1 more field changed that you do not have access to.'
-                        : e.hiddenFieldChanges + ' more fields changed that you do not have access to.',
-                    elsewhere: !!e.targetRecordId && !e.targetsThisRecord,
-                    elsewhereUrl: e.targetRecordId ? '/lightning/r/' + e.targetRecordId + '/view' : null
-                }))
+                entries: (r.entries || []).map((e) => {
+                    const outcome = OUTCOME[validationOutcome(e)];
+                    return {
+                        ...e,
+                        icon: outcome ? outcome.icon : TYPE_ICONS[e.type] || 'utility:record',
+                        iconVariant: outcome ? outcome.variant : null,
+                        outcomeLabel: outcome ? outcome.label : null,
+                        outcomeClass: outcome ? outcome.css : null,
+                        summaryText: e.summary || e.typeLabel,
+                        captureClass: 'capture ' + (e.detected ? 'capture-detected' : e.capturedByCode ? 'capture-code' : 'capture-agent'),
+                        isExpanded: this.expanded.has(e.entryId),
+                        toggleLabel: this.expanded.has(e.entryId) ? 'Hide details' : 'Details',
+                        hasFieldChanges: e.fieldChanges && e.fieldChanges.length > 0,
+                        fieldChangeRows: (e.fieldChanges || []).map((c, i) => ({
+                            key: e.entryId + '-' + i,
+                            label: (c.label || c.field) + (c.automatic ? ' (set automatically)' : ''),
+                            before: c.before == null ? '(blank)' : c.before,
+                            after: c.after == null ? '(blank)' : c.after
+                        })),
+                        hasHidden: e.hiddenFieldChanges > 0,
+                        hiddenLabel: e.hiddenFieldChanges === 1
+                            ? '1 more field changed that you do not have access to.'
+                            : e.hiddenFieldChanges + ' more fields changed that you do not have access to.',
+                        elsewhere: !!e.targetRecordId && !e.targetsThisRecord,
+                        elsewhereUrl: e.targetRecordId ? '/lightning/r/' + e.targetRecordId + '/view' : null
+                    };
+                })
             };
         });
     }

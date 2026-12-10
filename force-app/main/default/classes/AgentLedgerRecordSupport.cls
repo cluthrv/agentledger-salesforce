@@ -284,4 +284,59 @@ public with sharing class AgentLedgerRecordSupport {
     public static String fit(String s, Integer length) {
         return s == null || s.length() <= length ? s : s.left(length - 1) + '…';
     }
+
+    /** What an action that failed was asked to do, for its Error entry. */
+    public class Failure {
+        public Id sessionId;
+        public String agentId;
+        public String recordId;
+        public String objectName;
+        public String action;     // e.g. 'Get Record'
+        public String reasoning;
+        public String requested;  // already filtered by the privacy settings
+        public String message;
+    }
+
+    /**
+     * Logs an AgentLedger action that failed as an Error entry in the agent's
+     * run, so a failed read or change shows on the record. Call it after any
+     * rollback. Never throws: the action's own error is what the agent gets.
+     * The error text is kept only when field values may be stored, because a
+     * Salesforce error can quote a value.
+     */
+    public static void logFailure(Failure f) {
+        try {
+            if (String.isBlank(f.agentId)) {
+                return;
+            }
+            String related = null;
+            try {
+                related = String.isBlank(f.recordId) ? null : String.valueOf(Id.valueOf(AgentAuditRecorder.normalizeId(f.recordId)));
+            } catch (Exception badId) {
+                related = null;
+            }
+            Id runId = AgentLedgerRuns.resolve(f.sessionId, f.agentId, related);
+            if (runId == null) {
+                return; // AgentLedger is turned off for this agent
+            }
+            AgentLedgerSettings.Resolved settings = AgentLedgerSettings.forAgent(f.agentId);
+            Boolean keepText = settings.storeFieldValues && settings.neverStoreFields.isEmpty();
+            String message = keepText ? f.message : '(error text not stored, because this agent does not store all field values)';
+            AgentAuditRecorder.EntryInput entry = new AgentAuditRecorder.EntryInput();
+            entry.agentId = f.agentId;
+            entry.actionType = 'Error';
+            entry.captureMethod = 'Recorded_Action';
+            entry.reasoning = String.isNotBlank(f.reasoning) ? f.reasoning : f.action + ' failed.';
+            entry.targetRecordId = related;
+            entry.targetObject = String.isNotBlank(f.objectName) || related == null
+                ? f.objectName
+                : Id.valueOf(related).getSObjectType().getDescribe().getName();
+            entry.inputContext = f.requested;
+            entry.outputResult = 'Failed: ' + message;
+            entry.summary = fit(f.action + ' failed: ' + message, 255);
+            AgentAuditRecorder.recordEntry(runId, entry);
+        } catch (Exception logError) {
+            return;
+        }
+    }
 }
