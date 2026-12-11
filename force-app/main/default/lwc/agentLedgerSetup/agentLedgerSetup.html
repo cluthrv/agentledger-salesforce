@@ -180,7 +180,8 @@
                                 <lightning-input label="Agent Id in actions" data-field="agentApiName" value={agentForm.agentApiName}
                                     onchange={handleAgentChange} disabled={readOnly} required
                                     field-level-help="The value passed as Agent Id to AgentLedger actions. For the agent, its API name is simplest. For a subagent, add the subagent's name, for example Sales_Service_Agent_Quote."></lightning-input>
-                                <lightning-input type="toggle" label="Record this agent" data-field="enabled"
+                                <lightning-input type="toggle" label="Change detector for this agent" data-field="enabled"
+                                    field-level-help="Off: the change detector ignores this agent. Steps it takes through AgentLedger actions are always recorded, so passing this Agent Id can never switch logging off."
                                     checked={agentForm.enabled} onchange={handleAgentChange} disabled={readOnly}></lightning-input>
                                 <lightning-combobox label="Mode" data-field="mode" value={agentForm.mode} options={agentModeOptions}
                                     onchange={handleAgentChange} disabled={readOnly}></lightning-combobox>

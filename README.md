@@ -66,17 +66,31 @@ job.
   rewrite records and fingerprints together. A copy exported earlier and kept
   outside the org shows such a rewrite; external anchoring (coming next) shows it
   without a copy.
+- **The change detector relies on how Salesforce marks an agent's requests.**
+  If Salesforce changes that, it can miss changes; Check history is the
+  completeness check. Objects other than the five above need their own trigger.
+
+**Not supported yet:**
+
+- **Customer-facing service agents with many conversations at once.** Such an
+  agent runs every conversation as one Salesforce user, and runs are matched by
+  user, agent and record, so two conversations about no particular record can
+  share a run. Employee agents, where each person runs their own agent, are
+  supported.
+- **Retention and erasure.** Entries are append-only and are never deleted, so
+  do not log values that may have to be erased later: use **Never store values
+  of these fields**, or turn off **Store field values in the log**.
 
 ## Install
 
 Requires Agentforce in the org.
 
-**Package.** Install the latest version, 0.1.0-22, from this link (for a
+**Package.** Install the latest version, 0.1.0-24, from this link (for a
 sandbox, use `test.salesforce.com` instead of `login.salesforce.com`), and choose
 **Install for Admins Only**:
 
 ```text
-https://login.salesforce.com/packaging/installPackage.apexp?p0=04tgK000000enzhQAA
+https://login.salesforce.com/packaging/installPackage.apexp?p0=04tgK000000fH3JQAU
 ```
 
 This is a beta version: Salesforce installs it in sandboxes, scratch orgs and

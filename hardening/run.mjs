@@ -172,14 +172,14 @@ UpdateRecordAgentLedgerAction.Result h = upd('HardenTE', item.Id, 'not json', nu
 check('fail.badJson', h.success == false, h.errorMessage);
 `;
 
-// Modes: recording off, Activity Log, unknown agent (org default), a closed run.
+// Modes: a turned-off Agent Id (still recorded by AgentLedger actions), Activity Log, unknown agent (org default), a closed run.
 const MODES = `
 Hardening_Item__c item = new Hardening_Item__c(Name = 'Modes item', Amount__c = 1, Status__c = 'New');
 insert item;
 Integer runsBefore = [SELECT COUNT() FROM Agent_Audit_Session__c];
 UpdateRecordAgentLedgerAction.Result off = upd('HardenOff', item.Id, '{"Status__c": "Off"}', null, 'recording off');
 check('mode.offChanges', off.success == true && [SELECT Status__c FROM Hardening_Item__c WHERE Id = :item.Id].Status__c == 'Off', off);
-check('mode.offNoRun', [SELECT COUNT() FROM Agent_Audit_Session__c] == runsBefore, 'runs ' + ([SELECT COUNT() FROM Agent_Audit_Session__c] - runsBefore));
+check('mode.offStillRecorded', off.logged == true && [SELECT COUNT() FROM Agent_Audit_Session__c] == runsBefore + 1, 'a turned-off Agent Id cannot skip the log: runs ' + ([SELECT COUNT() FROM Agent_Audit_Session__c] - runsBefore));
 
 UpdateRecordAgentLedgerAction.Result al = upd('HardenALC', item.Id, '{"Status__c": "AL"}', null, 'activity log');
 check('mode.activityLog', [SELECT Mode__c FROM Agent_Audit_Session__c WHERE Id = :al.sessionId].Mode__c == 'Activity_Log', al);

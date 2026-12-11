@@ -11,7 +11,7 @@
 public with sharing class SealAgentLedgerSessionAction {
 
     public class Request {
-        @InvocableVariable(label='Session Id' description='The sessionId returned by Start AgentLedger Session.' required=true)
+        @InvocableVariable(label='Session Id' description='The Session Id returned by an earlier AgentLedger action in this run.' required=true)
         public Id sessionId;
     }
 

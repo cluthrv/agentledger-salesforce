@@ -40,6 +40,7 @@ public with sharing class GetRecordAgentLedgerAction {
         for (Request req : requests) {
             Result res = new Result();
             try {
+                AgentLedgerRuns.refuseReserved(req.agentId);
                 Id recordId = Id.valueOf(AgentAuditRecorder.normalizeId(req.recordId));
                 Schema.DescribeSObjectResult d = recordId.getSObjectType().getDescribe();
 

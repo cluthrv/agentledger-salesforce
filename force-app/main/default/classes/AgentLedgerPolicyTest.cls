@@ -160,12 +160,7 @@ private class AgentLedgerPolicyTest {
         useAgent('CaseEscalationAgent v3 (Active)', 'Escalate when Priority is High.', null, null);
         AgentAuditRecorder.startSession('case-escalation-agent', CASE_ID, 'agentforce');
         Agent_Instructions_Snapshot__c snap = [SELECT Id FROM Agent_Instructions_Snapshot__c LIMIT 1];
-        User me = [SELECT ProfileId, LocaleSidKey, LanguageLocaleKey, EmailEncodingKey, TimeZoneSidKey FROM User WHERE Id = :UserInfo.getUserId()];
-        User plain = new User(ProfileId = me.ProfileId, Username = 'agentledger.snap.' + Crypto.getRandomInteger() + DateTime.now().getTime() + '@example.com',
-            Email = 'agentledger.snap@example.com', LastName = 'Snap', Alias = 'alsnap', TimeZoneSidKey = me.TimeZoneSidKey,
-            LocaleSidKey = me.LocaleSidKey, LanguageLocaleKey = me.LanguageLocaleKey, EmailEncodingKey = me.EmailEncodingKey);
-        insert plain;
-        System.runAs(plain) {
+        System.runAs(AgentLedgerTestUsers.ledgerAdmin('alsnap')) {
             System.assert(!Database.update(new Agent_Instructions_Snapshot__c(Id = snap.Id, Content__c = 'rewritten'), false).isSuccess());
             System.assert(!Database.delete(snap.Id, false).isSuccess());
         }
@@ -199,11 +194,7 @@ private class AgentLedgerPolicyTest {
     @isTest
     static void onlyAgentLedgerCreatesLedgerRecords() {
         // As a user without the testing permission, whoever runs the tests.
-        User me = [SELECT ProfileId, LocaleSidKey, LanguageLocaleKey, EmailEncodingKey, TimeZoneSidKey FROM User WHERE Id = :UserInfo.getUserId()];
-        User plain = new User(ProfileId = me.ProfileId, Username = 'agentledger.policy.' + Crypto.getRandomInteger() + DateTime.now().getTime() + '@example.com',
-            Email = 'agentledger.policy@example.com', LastName = 'Policy', Alias = 'alpol', TimeZoneSidKey = me.TimeZoneSidKey,
-            LocaleSidKey = me.LocaleSidKey, LanguageLocaleKey = me.LanguageLocaleKey, EmailEncodingKey = me.EmailEncodingKey);
-        insert plain;
+        User plain = AgentLedgerTestUsers.ledgerAdmin('alpol');
         Id realRun = AgentAuditRecorder.startSession('some-agent', CASE_ID, 'agentforce');
         System.runAs(plain) {
             Database.SaveResult run = Database.insert(new Agent_Audit_Session__c(

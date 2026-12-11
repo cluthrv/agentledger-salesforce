@@ -148,11 +148,11 @@ private class AgentLedgerRecordedActionsTest {
         Agent_Audit_Record__c hidden = [SELECT Output_Result__c FROM Agent_Audit_Record__c ORDER BY Sequence_Number__c DESC LIMIT 1];
         System.assert(!hidden.Output_Result__c.contains('Stage'), hidden.Output_Result__c);
 
-        // An agent with AgentLedger turned off logs nothing.
+        // A turned-off Agent Id cannot hide a failure: AgentLedger actions always record.
         Integer before = [SELECT COUNT() FROM Agent_Audit_Record__c];
         get.agentId = 'off-agent';
         System.assert(!GetRecordAgentLedgerAction.execute(new List<GetRecordAgentLedgerAction.Request>{ get })[0].success);
-        System.assertEquals(before, [SELECT COUNT() FROM Agent_Audit_Record__c]);
+        System.assertEquals(before + 1, [SELECT COUNT() FROM Agent_Audit_Record__c]);
     }
 
     @isTest
@@ -206,11 +206,9 @@ private class AgentLedgerRecordedActionsTest {
     static void inTamperModesAChangeThatCannotBeLoggedIsRolledBack() {
         settings('Tamper_Evident', null);
         Case c = newCase();
-        Id closedRun = AgentAuditRecorder.startSession(AGENT, c.Id, 'agentforce');
-        AgentAuditRecorder.recordAction(closedRun, AGENT, 'Query', 'in', 'out', 'first step');
-        AgentAuditRecorder.sealSession(closedRun);
-
-        UpdateRecordAgentLedgerAction.Result res = updateCase(c.Id, '{"Status": "Escalated"}', AGENT, closedRun);
+        AgentAuditRecorder.failEntriesForTest = true;
+        UpdateRecordAgentLedgerAction.Result res = updateCase(c.Id, '{"Status": "Escalated"}', AGENT, null);
+        AgentAuditRecorder.failEntriesForTest = false;
         System.assert(!res.success);
         System.assert(res.errorMessage.startsWith('The change was not made because it could not be logged'), res.errorMessage);
         System.assertEquals('New', [SELECT Status FROM Case WHERE Id = :c.Id].Status, 'the change was rolled back');
@@ -220,15 +218,27 @@ private class AgentLedgerRecordedActionsTest {
     static void inActivityLogModeAChangeThatCannotBeLoggedIsKept() {
         settings('Activity_Log', null);
         Case c = newCase();
+        AgentAuditRecorder.failEntriesForTest = true;
+        UpdateRecordAgentLedgerAction.Result res = updateCase(c.Id, '{"Status": "Escalated"}', AGENT, null);
+        AgentAuditRecorder.failEntriesForTest = false;
+        System.assert(res.success);
+        System.assert(!res.logged);
+        System.assert(res.errorMessage.startsWith('The change was made but could not be logged'), res.errorMessage);
+        System.assertEquals('Escalated', [SELECT Status FROM Case WHERE Id = :c.Id].Status);
+    }
+
+    @isTest
+    static void aClosedRunsSessionIdStartsANewRun() {
+        settings('Tamper_Evident', null);
+        Case c = newCase();
         Id closedRun = AgentAuditRecorder.startSession(AGENT, c.Id, 'agentforce');
         AgentAuditRecorder.recordAction(closedRun, AGENT, 'Query', 'in', 'out', 'first step');
         AgentAuditRecorder.sealSession(closedRun);
 
         UpdateRecordAgentLedgerAction.Result res = updateCase(c.Id, '{"Status": "Escalated"}', AGENT, closedRun);
-        System.assert(res.success);
-        System.assert(!res.logged);
-        System.assert(res.errorMessage.startsWith('The change was made but could not be logged'), res.errorMessage);
-        System.assertEquals('Escalated', [SELECT Status FROM Case WHERE Id = :c.Id].Status);
+        System.assert(res.success, res.errorMessage);
+        System.assert(res.logged);
+        System.assertNotEquals(closedRun, res.sessionId, 'a closed run is never written to; the step goes to an open run');
     }
 
     @isTest
@@ -244,14 +254,42 @@ private class AgentLedgerRecordedActionsTest {
     }
 
     @isTest
-    static void aTurnedOffAgentStillUpdatesButLogsNothing() {
+    static void aTurnedOffAgentIdIsStillRecordedByAgentLedgerActions() {
         settings('Activity_Log', null);
         Case c = newCase();
         UpdateRecordAgentLedgerAction.Result res = updateCase(c.Id, '{"Status": "Escalated"}', 'off-agent', null);
         System.assert(res.success, res.errorMessage);
-        System.assertEquals(null, res.sessionId);
+        System.assertNotEquals(null, res.sessionId, 'passing a turned-off Agent Id does not skip the log');
         System.assertEquals('Escalated', [SELECT Status FROM Case WHERE Id = :c.Id].Status);
-        System.assertEquals(0, [SELECT COUNT() FROM Agent_Audit_Session__c]);
+        System.assertEquals(1, [SELECT COUNT() FROM Agent_Audit_Record__c WHERE Audit_Session__c = :res.sessionId]);
+    }
+
+    @isTest
+    static void aSessionIdOnlyWorksForTheSameAgentsOpenRun() {
+        settings('Activity_Log', null);
+        Case c = newCase();
+        Id other = AgentAuditRecorder.startSession('other-agent', String.valueOf(c.Id), 'agentforce');
+
+        UpdateRecordAgentLedgerAction.Result res = updateCase(c.Id, '{"Status": "Escalated"}', AGENT, other);
+        System.assert(res.success, res.errorMessage);
+        System.assertNotEquals(other, res.sessionId, 'another agent\'s run is not written to');
+        System.assertEquals(0, [SELECT COUNT() FROM Agent_Audit_Record__c WHERE Audit_Session__c = :other]);
+        System.assertEquals(AGENT, [SELECT Agent_Id__c FROM Agent_Audit_Session__c WHERE Id = :res.sessionId].Agent_Id__c);
+
+        UpdateRecordAgentLedgerAction.Result again = updateCase(c.Id, '{"Priority": "High"}', AGENT, res.sessionId);
+        System.assertEquals(res.sessionId, again.sessionId, 'the agent\'s own open run is used');
+        System.assert(AgentLedgerRuns.sameAgent(' Case-Escalation-Agent ', AGENT));
+    }
+
+    @isTest
+    static void theSampleAgentIdIsReserved() {
+        settings('Activity_Log', null);
+        Case c = newCase();
+        UpdateRecordAgentLedgerAction.Result res = updateCase(c.Id, '{"Status": "Escalated"}', AgentLedgerSample.AGENT_ID, null);
+        System.assert(!res.success, 'an agent cannot pass the sample Agent Id');
+        System.assert(res.errorMessage.contains('reserved'), res.errorMessage);
+        System.assertEquals('New', [SELECT Status FROM Case WHERE Id = :c.Id].Status, 'and its change is not made');
+        System.assertEquals(0, [SELECT COUNT() FROM Agent_Audit_Session__c WHERE Agent_Id__c = :AgentLedgerSample.AGENT_ID]);
     }
 
     @isTest
@@ -329,8 +367,10 @@ private class AgentLedgerRecordedActionsTest {
     static void autoCloseCanBeScheduled() {
         Test.startTest();
         Id jobId = AgentLedgerAutoClose.scheduleHourly();
+        Id again = AgentLedgerAutoClose.scheduleHourly();
         Test.stopTest();
         System.assertNotEquals(null, jobId);
+        System.assertEquals(jobId, again, 'scheduling twice keeps the one job, whether or not the org already had it');
         System.assertEquals('0 0 * * * ?', [SELECT CronExpression FROM CronTrigger WHERE Id = :jobId].CronExpression);
     }
 

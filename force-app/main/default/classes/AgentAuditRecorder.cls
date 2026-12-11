@@ -71,7 +71,7 @@ public with sharing class AgentAuditRecorder {
         AgentLedgerPolicy.Captured policy = AgentLedgerPolicy.capture(agentId, policyReference);
         Agent_Audit_Session__c session = new Agent_Audit_Session__c(
             Session_Id__c = generateUUID(),
-            Agent_Id__c = agentId,
+            Agent_Id__c = clip(agentId, 255),
             Status__c = STATUS_ACTIVE,
             Integrity__c = 'Not_Checked',
             Start_Time__c = DateTime.now(),
@@ -119,12 +119,19 @@ public with sharing class AgentAuditRecorder {
         return recordEntry(sessionId, entry);
     }
 
+    /** For tests: entries fail to write, as a storage or limit error would make them. */
+    @TestVisible
+    private static Boolean failEntriesForTest = false;
+
     /**
      * Record an entry: compute its hash and chain it to the previous one.
      * The run is locked for the duration, so concurrent calls cannot take the
      * same sequence number.
      */
     public static Agent_Audit_Record__c recordEntry(Id sessionId, EntryInput entry) {
+        if (failEntriesForTest) {
+            throw new MerkleTreeService.AgentLedgerException('The entry could not be written (simulated in a test).');
+        }
         Agent_Audit_Session__c session = [
             SELECT Id, Status__c, Record_Count__c, Session_Id__c, Hash_Version__c,
                    Agent_Version__c, Instructions_Hash__c, Policy_Reference__c, Policy_Hash__c
@@ -164,14 +171,14 @@ public with sharing class AgentAuditRecorder {
             Sequence_Number__c = sequenceNumber,
             Action_Timestamp__c = now,
             Timestamp_Text__c = now.formatGmt(TIMESTAMP_FORMAT),
-            Agent_Id__c = entry.agentId,
+            Agent_Id__c = clip(entry.agentId, 255),
             Action_Type__c = entry.actionType,
-            Input_Context__c = entry.inputContext,
-            Output_Result__c = entry.outputResult,
-            Reasoning__c = entry.reasoning,
-            Summary__c = entry.summary,
+            Input_Context__c = clip(entry.inputContext, LONG_TEXT),
+            Output_Result__c = clip(entry.outputResult, LONG_TEXT),
+            Reasoning__c = clip(entry.reasoning, LONG_TEXT),
+            Summary__c = AgentLedgerRecordSupport.fit(entry.summary, 255),
             Target_Record_Id__c = normalizeId(entry.targetRecordId),
-            Target_Object__c = entry.targetObject,
+            Target_Object__c = AgentLedgerRecordSupport.fit(entry.targetObject, 80),
             Field_Changes__c = entry.fieldChanges,
             Capture_Method__c = entry.captureMethod,
             Turn_Number__c = entry.turnNumber,
@@ -385,5 +392,22 @@ public with sharing class AgentAuditRecorder {
         @AuraEnabled public String name;
         @AuraEnabled public Boolean passed;
         @AuraEnabled public String detail;
+    }
+
+    /** The size of the long text fields on an entry. */
+    @TestVisible
+    private static final Integer LONG_TEXT = 131072;
+
+    /**
+     * A value cut to fit its field, with a visible note, so an oversized value
+     * never makes logging fail. The entry is hashed as stored, so it verifies.
+     */
+    @TestVisible
+    private static String clip(String value, Integer max) {
+        if (value == null || value.length() <= max) {
+            return value;
+        }
+        String note = ' [cut to fit by AgentLedger: ' + value.length() + ' characters]';
+        return value.left(max - note.length()) + note;
     }
 }
