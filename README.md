@@ -85,12 +85,12 @@ job.
 
 Requires Agentforce in the org.
 
-**Package.** Install the latest version, 0.1.0-25, from this link (for a
+**Package.** Install the latest version, 0.1.0-27, from this link (for a
 sandbox, use `test.salesforce.com` instead of `login.salesforce.com`), and choose
 **Install for Admins Only**:
 
 ```text
-https://login.salesforce.com/packaging/installPackage.apexp?p0=04tgK000000faPJQAY
+https://login.salesforce.com/packaging/installPackage.apexp?p0=04tgK000000fcR7QAI
 ```
 
 This is a beta version: Salesforce installs it in sandboxes, scratch orgs and
@@ -133,6 +133,17 @@ Then, in the org (the Setup page's **Getting started** checklist tracks these):
 the auto-close job are kept. Deploying from source instead, use
 `scripts/deploy.mjs`: Salesforce does not deploy Apex while a scheduled job is
 pending, and the script pauses and resumes the auto-close job for you.
+
+**Changes in 0.1.0-27 to check when upgrading:**
+
+- **Copy the agent instructions again** (Setup page → **Edit** → **Copy
+  instructions**): they now ask the agent to name the fields it needs in Get
+  Record (AgentLedger), so their values are kept.
+- **The Setup page says whether a save applied,** and shows Salesforce's reason
+  when it did not.
+- **A step given a Session Id that is not an open run of the same agent,
+  started by the same user,** is recorded in that agent's open run (or a new
+  one), with a note naming the Session Id it was given.
 
 **Changes in 0.1.0-25 to check when upgrading:**
 
