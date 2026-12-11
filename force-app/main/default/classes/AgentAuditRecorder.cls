@@ -132,6 +132,10 @@ public with sharing class AgentAuditRecorder {
         if (failEntriesForTest) {
             throw new MerkleTreeService.AgentLedgerException('The entry could not be written (simulated in a test).');
         }
+        String rejectedNote = AgentLedgerRuns.takeRejectedNote(sessionId);
+        if (rejectedNote != null) {
+            entry.inputContext = String.isBlank(entry.inputContext) ? rejectedNote : rejectedNote + '\n' + entry.inputContext;
+        }
         Agent_Audit_Session__c session = [
             SELECT Id, Status__c, Record_Count__c, Session_Id__c, Hash_Version__c,
                    Agent_Version__c, Instructions_Hash__c, Policy_Reference__c, Policy_Hash__c

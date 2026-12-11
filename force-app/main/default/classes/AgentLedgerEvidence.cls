@@ -164,8 +164,22 @@ public without sharing class AgentLedgerEvidence {
     @TestVisible
     private static List<String> hideUnreadableFields(Agent_Audit_Record__c e) {
         List<String> hiddenFields = new List<String>();
+        if (String.isBlank(e.Target_Object__c)) {
+            return hiddenFields; // written by the agent about no particular object
+        }
         Map<String, Schema.SObjectField> fields = fieldMap(e.Target_Object__c);
         if (fields == null) {
+            // An object that no longer exists: nothing can be checked, so its values are left out.
+            if (String.isNotBlank(e.Field_Changes__c)) {
+                e.Field_Changes__c = HIDDEN;
+                e.Summary__c = HIDDEN;
+                e.Input_Context__c = HIDDEN;
+                e.Output_Result__c = HIDDEN;
+                hiddenFields.add('(field changes)');
+            } else if (String.isNotBlank(e.Output_Result__c) && e.Output_Result__c.trim().startsWith('{')) {
+                e.Output_Result__c = HIDDEN;
+                hiddenFields.add('(lookup result)');
+            }
             return hiddenFields;
         }
         if (String.isNotBlank(e.Field_Changes__c)) {

@@ -257,7 +257,7 @@ public without sharing class AgentLedgerTimelineController {
         v.reasoning = e.Reasoning__c;
         v.summary = String.isNotBlank(e.Summary__c) ? e.Summary__c : firstLine(e.Reasoning__c);
         v.inputContext = e.Input_Context__c;
-        v.outputResult = readableResult(e.Output_Result__c, fieldMap(e.Target_Object__c));
+        v.outputResult = outputFor(e.Output_Result__c, e.Target_Object__c);
         v.capturedByCode = e.Capture_Method__c == 'Recorded_Action' || e.Capture_Method__c == 'Agent_Script'
             || e.Capture_Method__c == 'Change_Detector';
         v.detected = e.Capture_Method__c == AgentLedgerChangeDetector.CAPTURE_METHOD;
@@ -317,6 +317,19 @@ public without sharing class AgentLedgerTimelineController {
         return t == null ? null : t.getDescribe().fields.getMap();
     }
 
+    /**
+     * An entry's result for the timeline. What the agent wrote about no
+     * particular object is shown as written; a result about an object is
+     * shown field by field, or not at all.
+     */
+    @TestVisible
+    private static String outputFor(String stored, String targetObject) {
+        if (String.isBlank(targetObject)) {
+            return stored;
+        }
+        return readableResult(stored, fieldMap(targetObject));
+    }
+
     /** Shown instead of a result whose fields cannot be checked one by one. */
     @TestVisible
     private static final String UNCHECKABLE = '(not shown: this result cannot be checked field by field)';
@@ -331,8 +344,8 @@ public without sharing class AgentLedgerTimelineController {
             return stored;
         }
         if (fields == null) {
-            // Written by the agent about no particular object: no fields to check.
-            return stored;
+            // An object that no longer exists: its fields cannot be checked.
+            return UNCHECKABLE;
         }
         Map<String, Object> values;
         try {

@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  code-analyzer:
+    name: Code Analyzer (report only)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Salesforce CLI and Code Analyzer
+        run: |
+          npm install --global @salesforce/cli
+          sf plugins install code-analyzer
+      - name: Run Code Analyzer
+        # Report only for now: findings are listed but do not fail the build.
+        run: sf code-analyzer run --workspace force-app --output-file code-analyzer.html --output-file code-analyzer.json || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: code-analyzer
+          path: code-analyzer.*
+
+  apex-tests:
+    name: Apex tests in a scratch org
+    runs-on: ubuntu-latest
+    # Needs a Dev Hub login in the SFDX_AUTH_URL secret and a free scratch org slot.
+    env:
+      SFDX_AUTH_URL: ${{ secrets.SFDX_AUTH_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.SFDX_AUTH_URL != ''
+      - uses: actions/setup-node@v4
+        if: env.SFDX_AUTH_URL != ''
+        with:
+          node-version: 20
+      - name: Install Salesforce CLI
+        if: env.SFDX_AUTH_URL != ''
+        run: npm install --global @salesforce/cli
+      - name: Log in to the Dev Hub
+        if: env.SFDX_AUTH_URL != ''
+        run: |
+          echo "$SFDX_AUTH_URL" > auth.txt
+          sf org login sfdx-url --sfdx-url-file auth.txt --alias devhub --set-default-dev-hub
+          rm auth.txt
+      - name: Create a scratch org
+        if: env.SFDX_AUTH_URL != ''
+        run: sf org create scratch --definition-file config/build-def.json --alias ci --duration-days 1 --wait 20
+      - name: Deploy
+        if: env.SFDX_AUTH_URL != ''
+        run: sf project deploy start --source-dir force-app --target-org ci --wait 30
+      - name: Run tests
+        if: env.SFDX_AUTH_URL != ''
+        run: sf apex run test --target-org ci --test-level RunLocalTests --code-coverage --wait 30 --json > test-result.json || true
+      - name: Check every class has 75% coverage
+        if: env.SFDX_AUTH_URL != ''
+        run: node scripts/check-coverage.mjs test-result.json
+      - name: Delete the scratch org
+        if: always() && env.SFDX_AUTH_URL != ''
+        run: sf org delete scratch --target-org ci --no-prompt

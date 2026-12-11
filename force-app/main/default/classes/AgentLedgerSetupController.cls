@@ -213,6 +213,29 @@ public with sharing class AgentLedgerSetupController {
         return Metadata.Operations.enqueueDeployment(container, new AgentLedgerSettingsCallback());
     }
 
+    public class SaveStatus {
+        @AuraEnabled public Boolean done = false;
+        @AuraEnabled public Boolean succeeded = false;
+        @AuraEnabled public String message;
+    }
+
+    /** Whether a settings save (by the deployment Id saveSetting returned) has finished, and how. */
+    @AuraEnabled
+    public static SaveStatus getSaveStatus(Id jobId) {
+        requireEditor();
+        SaveStatus st = new SaveStatus();
+        if (jobId == null) {
+            return st;
+        }
+        AgentLedger_Save_Status__c row = AgentLedger_Save_Status__c.getInstance(String.valueOf(jobId));
+        if (row != null) {
+            st.done = true;
+            st.succeeded = row.Succeeded__c == true;
+            st.message = row.Message__c;
+        }
+        return st;
+    }
+
     /** Turn the hourly auto-close job on or off (off while upgrading AgentLedger). */
     @AuraEnabled
     public static Health setAutoClose(Boolean enabled) {

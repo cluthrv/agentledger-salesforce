@@ -239,6 +239,13 @@ private class AgentLedgerRecordedActionsTest {
         System.assert(res.success, res.errorMessage);
         System.assert(res.logged);
         System.assertNotEquals(closedRun, res.sessionId, 'a closed run is never written to; the step goes to an open run');
+        Boolean noted = false;
+        for (Agent_Audit_Record__c e : [SELECT Input_Context__c FROM Agent_Audit_Record__c WHERE Audit_Session__c = :res.sessionId]) {
+            if (e.Input_Context__c != null && e.Input_Context__c.startsWith('Session Id ' + closedRun)) {
+                noted = true;
+            }
+        }
+        System.assert(noted, 'the step says which Session Id was given and why it was recorded elsewhere');
     }
 
     @isTest

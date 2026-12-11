@@ -105,13 +105,23 @@ private class AgentLedgerSecurityReviewTest {
         System.assertEquals(AgentLedgerTimelineController.UNCHECKABLE, AgentLedgerTimelineController.readableResult(cut, caseFields));
         System.assertEquals(AgentLedgerTimelineController.UNCHECKABLE,
             AgentLedgerTimelineController.readableResult('{"Subject":{"nested":1}}', caseFields));
-        System.assertEquals('{"note":"agent text"}', AgentLedgerTimelineController.readableResult('{"note":"agent text"}', null),
+        System.assertEquals(AgentLedgerTimelineController.UNCHECKABLE,
+            AgentLedgerTimelineController.outputFor('{"Secret__c":"x"}', 'Deleted_Object__c'), 'an object that no longer exists hides its result');
+        System.assertEquals('{"note":"agent text"}', AgentLedgerTimelineController.outputFor('{"note":"agent text"}', null),
             'what an agent wrote about no particular object is shown as written');
 
         Agent_Audit_Record__c e = new Agent_Audit_Record__c(Target_Object__c = 'Case', Output_Result__c = cut);
         List<String> hidden = AgentLedgerEvidence.hideUnreadableFields(e);
         System.assert(!hidden.isEmpty());
         System.assert(!e.Output_Result__c.contains('cut off'), 'the export leaves it out');
+
+        Agent_Audit_Record__c goneObject = new Agent_Audit_Record__c(Target_Object__c = 'Deleted_Object__c',
+            Output_Result__c = '{"Secret__c":"x"}', Field_Changes__c = '[{"field":"Secret__c","before":"a","after":"b"}]');
+        System.assert(!AgentLedgerEvidence.hideUnreadableFields(goneObject).isEmpty());
+        System.assert(!goneObject.Output_Result__c.contains('Secret') && !goneObject.Field_Changes__c.contains('Secret'),
+            'the export hides what it cannot check');
+        Agent_Audit_Record__c agentText = new Agent_Audit_Record__c(Output_Result__c = '{"note":"agent text"}');
+        System.assert(AgentLedgerEvidence.hideUnreadableFields(agentText).isEmpty(), 'no object: exported as written');
 
         Agent_Audit_Record__c badChanges = new Agent_Audit_Record__c(Target_Object__c = 'Case', Field_Changes__c = '[{"field":"Sub',
             Output_Result__c = 'Subject: a → b');

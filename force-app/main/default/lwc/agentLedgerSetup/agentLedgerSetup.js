@@ -5,6 +5,7 @@ import createSampleRun from '@salesforce/apex/AgentLedgerSetupController.createS
 import removeSampleRuns from '@salesforce/apex/AgentLedgerSetupController.removeSampleRuns';
 import getSetup from '@salesforce/apex/AgentLedgerSetupController.getSetup';
 import saveSetting from '@salesforce/apex/AgentLedgerSetupController.saveSetting';
+import getSaveStatus from '@salesforce/apex/AgentLedgerSetupController.getSaveStatus';
 import setAutoClose from '@salesforce/apex/AgentLedgerSetupController.setAutoClose';
 import runAutoCloseNow from '@salesforce/apex/AgentLedgerSetupController.runAutoCloseNow';
 import { agentInstructions } from './instructions';
@@ -36,7 +37,10 @@ const PERMISSION_SETS = [
 // Settings are custom metadata, deployed in the background (10 to 30 seconds).
 // Reload a few times; until a save has applied, the page shows the saved values.
 const RELOAD_AFTER_SAVE_MS = [5000, 15000, 30000];
-const PENDING_FOR_MS = 60000;
+const PENDING_FOR_MS = 90000;
+// Ask the server whether a save applied, every few seconds for up to a minute and a half.
+const SAVE_POLL_MS = 4000;
+const SAVE_POLL_TRIES = 22;
 const SETTING_FIELDS = ['developerName', 'agentApiName', 'agentforceAgent', 'enabled', 'mode', 'onLogFailure',
     'autoCloseMinutes', 'storeFieldValues', 'neverStoreFields', 'policyReference', 'policyText'];
 
@@ -398,19 +402,54 @@ export default class AgentLedgerSetup extends NavigationMixin(LightningElement) 
                     payload[f] = setting[f] === '' || setting[f] === DEFAULT ? null : setting[f];
                 }
             });
-            await saveSetting({ setting: payload });
-            this.toast(what + ' saved', 'Changes apply within a few seconds.', 'success');
-            this.pending[pendingKey(payload, isSubagent)] = { setting: payload, until: Date.now() + PENDING_FOR_MS, isSubagent: !!isSubagent };
+            const jobId = await saveSetting({ setting: payload });
+            const key = pendingKey(payload, isSubagent);
+            this.pending[key] = { setting: payload, until: Date.now() + PENDING_FOR_MS, isSubagent: !!isSubagent, jobId };
             this.data = this.withPendingSaves(this.data);
-            RELOAD_AFTER_SAVE_MS.forEach((ms) => {
-                // eslint-disable-next-line @lwc/lwc/no-async-operation
-                setTimeout(() => this.load(), ms);
-            });
+            if (jobId) {
+                this.toast('Saving ' + what, 'Salesforce applies the change in the background; this page will say when it is done.', 'info');
+                this.watchSave(jobId, key, what, 0);
+            } else {
+                this.toast(what + ' saved', 'Changes apply within a few seconds.', 'success');
+                RELOAD_AFTER_SAVE_MS.forEach((ms) => {
+                    // eslint-disable-next-line @lwc/lwc/no-async-operation
+                    setTimeout(() => this.load(), ms);
+                });
+            }
         } catch (e) {
             this.toast('Could not save', reduceError(e), 'error');
         } finally {
             this.isSaving = false;
         }
+    }
+
+    /** Poll a save until Salesforce reports it applied or failed. */
+    watchSave(jobId, key, what, tries) {
+        // eslint-disable-next-line @lwc/lwc/no-async-operation
+        setTimeout(async () => {
+            let status;
+            try {
+                status = await getSaveStatus({ jobId });
+            } catch {
+                status = null;
+            }
+            if (status && status.done) {
+                if (this.pending[key] && this.pending[key].jobId === jobId) {
+                    delete this.pending[key];
+                }
+                if (status.succeeded) {
+                    this.toast(what + ' saved', 'The change is applied.', 'success');
+                } else {
+                    this.toast(what + ' not saved', status.message || 'Salesforce did not apply the change.', 'error');
+                }
+                this.load();
+            } else if (tries + 1 < SAVE_POLL_TRIES) {
+                this.watchSave(jobId, key, what, tries + 1);
+            } else {
+                this.toast(what + ': still applying', 'Salesforce has not finished the save yet. Reload this page in a minute to see whether it applied.', 'warning');
+                this.load();
+            }
+        }, SAVE_POLL_MS);
     }
 
     /** Server data with saves that have not applied yet laid over it. */

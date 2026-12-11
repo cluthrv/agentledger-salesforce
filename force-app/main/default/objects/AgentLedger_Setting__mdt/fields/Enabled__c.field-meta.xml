@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Enabled__c</fullName>
-    <description>When off, AgentLedger actions succeed without recording anything for this agent (or the whole org on Org_Default).</description>
+    <description>On Org_Default: when off, AgentLedger records nothing in this org. On an agent setting: no longer used (since 0.1.0-25), because an Agent Id comes from the agent; it only marks agents that were turned off before.</description>
     <fieldManageability>SubscriberControlled</fieldManageability>
     <label>Enabled</label>
     <defaultValue>true</defaultValue>

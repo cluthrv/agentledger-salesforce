@@ -65,8 +65,26 @@ public with sharing class AgentLedgerRuns {
             if (usable) {
                 return sessionId;
             }
+            // Not usable: the step goes to the agent's open run, and its entry says so.
+            Id runId = findOrStart(agentId, relatedRecordId);
+            if (runId != null) {
+                rejectedSessions.put(runId, sessionId);
+            }
+            return runId;
         }
         return findOrStart(agentId, relatedRecordId);
+    }
+
+    private static Map<Id, Id> rejectedSessions = new Map<Id, Id>();
+
+    /**
+     * A note for the next entry in this run when the agent passed a Session Id
+     * that could not be used, or null. Taken once.
+     */
+    public static String takeRejectedNote(Id runId) {
+        Id rejected = rejectedSessions.remove(runId);
+        return rejected == null ? null
+            : 'Session Id ' + rejected + ' was given but is not an open run of this agent started by this user, so this step was recorded here.';
     }
 
     private static Map<String, Boolean> usableRuns = new Map<String, Boolean>();
