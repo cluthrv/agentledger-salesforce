@@ -51,16 +51,25 @@ public with sharing class AgentLedgerRuns {
     public static Id resolve(Id sessionId, String agentId, String relatedRecordId) {
         refuseReserved(agentId);
         if (sessionId != null) {
-            Id me = UserInfo.getUserId();
-            List<Agent_Audit_Session__c> given = [SELECT Agent_Id__c FROM Agent_Audit_Session__c
-                                                  WHERE Id = :sessionId AND Status__c = :AgentAuditRecorder.STATUS_ACTIVE
-                                                    AND Started_By__c = :me LIMIT 1];
-            if (!given.isEmpty() && sameAgent(given[0].Agent_Id__c, agentId)) {
+            String key = sessionId + '|' + (agentId == null ? '' : agentId.trim().toLowerCase());
+            Boolean usable = usableRuns.get(key);
+            if (usable == null) {
+                Id me = UserInfo.getUserId();
+                List<Agent_Audit_Session__c> given = [SELECT Agent_Id__c FROM Agent_Audit_Session__c
+                                                      WHERE Id = :sessionId AND Status__c = :AgentAuditRecorder.STATUS_ACTIVE
+                                                        AND Started_By__c = :me LIMIT 1];
+                usable = !given.isEmpty() && sameAgent(given[0].Agent_Id__c, agentId);
+                // Agent and starter never change, so one check per transaction is enough.
+                usableRuns.put(key, usable);
+            }
+            if (usable) {
                 return sessionId;
             }
         }
         return findOrStart(agentId, relatedRecordId);
     }
+
+    private static Map<String, Boolean> usableRuns = new Map<String, Boolean>();
 
     @TestVisible
     private static Boolean sameAgent(String a, String b) {
