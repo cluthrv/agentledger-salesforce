@@ -59,12 +59,17 @@ public with sharing class AgentLedgerRecordSupport {
      * text either.
      */
     public static String loggableRequest(AgentLedgerSettings.Resolved settings, Schema.DescribeSObjectResult d, Map<String, Object> values) {
-        Map<String, Schema.SObjectField> fields = d.fields.getMap();
         Map<String, Object> out = new Map<String, Object>();
         for (String key : values.keySet()) {
-            Schema.SObjectField f = fields.get(key.trim().toLowerCase());
+            Schema.SObjectField f;
+            Boolean ambiguous = false;
+            try {
+                f = resolveField(d, key);
+            } catch (RecordException e) {
+                ambiguous = true; // a label shared by several fields: store no value
+            }
             String name = f == null ? key.trim() : f.getDescribe().getName();
-            out.put(name, mayStoreValue(settings, d.getName(), name) ? values.get(key) : NOT_STORED);
+            out.put(name, !ambiguous && mayStoreValue(settings, d.getName(), name) ? values.get(key) : NOT_STORED);
         }
         return 'Requested: ' + System.JSON.serialize(out);
     }
@@ -156,11 +161,63 @@ public with sharing class AgentLedgerRecordSupport {
         return (Map<String, Object>) parsed;
     }
 
+    /**
+     * A field by API name or, since agents often use what they see on the page,
+     * by label (case and spaces ignored). A label counts only when exactly one
+     * field the running user can read has it. Null when nothing matches.
+     */
+    public static Schema.SObjectField resolveField(Schema.DescribeSObjectResult objectDescribe, String name) {
+        if (String.isBlank(name)) {
+            return null;
+        }
+        Map<String, Schema.SObjectField> fieldMap = objectDescribe.fields.getMap();
+        Schema.SObjectField f = fieldMap.get(name.trim().toLowerCase());
+        if (f != null) {
+            return f;
+        }
+        String wanted = labelKey(name);
+        List<Schema.SObjectField> byLabel = new List<Schema.SObjectField>();
+        for (Schema.SObjectField candidate : fieldMap.values()) {
+            Schema.DescribeFieldResult d = candidate.getDescribe();
+            if (d.isAccessible() && labelKey(d.getLabel()) == wanted) {
+                byLabel.add(candidate);
+            }
+        }
+        if (byLabel.size() > 1) {
+            List<String> names = new List<String>();
+            for (Schema.SObjectField candidate : byLabel) {
+                names.add(candidate.getDescribe().getName());
+            }
+            throw new RecordException('More than one ' + objectDescribe.getName() + ' field is labelled ' + name.trim()
+                + ': use its API name (' + String.join(names, ', ') + ').');
+        }
+        return byLabel.isEmpty() ? null : byLabel[0];
+    }
+
+    private static String labelKey(String s) {
+        return s == null ? '' : s.replaceAll('[\\s_]+', '').toLowerCase();
+    }
+
+    /** The message for a field name that matches no field. */
+    public static String noSuchField(Schema.DescribeSObjectResult objectDescribe, String name) {
+        return objectDescribe.getName() + ' has no field named ' + name.trim()
+            + '. Use the field\'s API name or its label as shown on the page.';
+    }
+
+    /** Refuse a request that names the same field twice (for example by label and API name). */
+    public static void refuseRepeat(List<Schema.DescribeFieldResult> already, Schema.DescribeFieldResult fd) {
+        for (Schema.DescribeFieldResult other : already) {
+            if (other.getName() == fd.getName()) {
+                throw new RecordException(fd.getName() + ' is named more than once in Field Values.');
+            }
+        }
+    }
+
     /** The describe of a field the running user may write, or an exception saying why not. */
     public static Schema.DescribeFieldResult writableField(Schema.DescribeSObjectResult objectDescribe, String fieldName, Boolean forCreate) {
-        Schema.SObjectField f = objectDescribe.fields.getMap().get(fieldName.trim().toLowerCase());
+        Schema.SObjectField f = resolveField(objectDescribe, fieldName);
         if (f == null) {
-            throw new RecordException(objectDescribe.getName() + ' has no field named ' + fieldName + '.');
+            throw new RecordException(noSuchField(objectDescribe, fieldName));
         }
         Schema.DescribeFieldResult d = f.getDescribe();
         if (forCreate ? !d.isCreateable() : !d.isUpdateable()) {

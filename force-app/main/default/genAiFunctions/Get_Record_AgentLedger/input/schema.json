@@ -14,7 +14,7 @@
     },
     "fields": {
       "title": "Fields",
-      "description": "Optional. Field API names to read, comma-separated, for example \"Status, Priority, Subject\". Leave blank for all fields.",
+      "description": "The fields to read, comma-separated: API names or labels, for example \"Status, Priority, Subject\". Name the fields you need: only named fields keep their values in the log.",
       "lightning:type": "lightning__textType",
       "lightning:isPII": false,
       "copilotAction:isUserInput": false

@@ -19,7 +19,7 @@ public with sharing class UpdateRecordAgentLedgerAction {
         @InvocableVariable(label='Record Id' description='Id of the record to update.' required=true)
         public String recordId;
 
-        @InvocableVariable(label='Field Values' description='The fields to set, as a JSON object of field API names and values, e.g. {"Status": "Escalated", "Priority": "High"}.' required=true)
+        @InvocableVariable(label='Field Values' description='The fields to set, as a JSON object of field API names (or labels) and values, e.g. {"Status": "Escalated", "Priority": "High"}.' required=true)
         public String fieldValues;
 
         @InvocableVariable(label='Reasoning' description='Why the agent is making this change, in plain language. Shown in the activity log.' required=true)
@@ -80,6 +80,7 @@ public with sharing class UpdateRecordAgentLedgerAction {
             Set<String> readFields = new Set<String>();
             for (String key : values.keySet()) {
                 Schema.DescribeFieldResult fd = AgentLedgerRecordSupport.writableField(d, key, false);
+                AgentLedgerRecordSupport.refuseRepeat(fields, fd);
                 toUpdate.put(fd.getName(), AgentLedgerRecordSupport.coerce(fd, values.get(key)));
                 fields.add(fd);
                 readFields.add(fd.getName());

@@ -10,7 +10,7 @@ public with sharing class GetRecordAgentLedgerAction {
         @InvocableVariable(label='Record Id' description='Id of the record to read.' required=true)
         public String recordId;
 
-        @InvocableVariable(label='Fields' description='Optional. Field API names to read, comma-separated, e.g. "Status, Priority, Subject". All accessible fields (up to 100) when blank.' required=false)
+        @InvocableVariable(label='Fields' description='The fields to read, comma-separated: API names or labels, e.g. "Status, Priority, Subject". Only named fields keep their values in the log; when blank, all accessible fields (up to 100) are read but only their names are logged.' required=false)
         public String fields;
 
         @InvocableVariable(label='Agent Id' description='The agent\'s identifier, the same in every AgentLedger action of this agent.' required=true)
@@ -48,16 +48,35 @@ public with sharing class GetRecordAgentLedgerAction {
                 if (String.isBlank(req.fields)) {
                     fieldNames = AgentLedgerRecordSupport.defaultReadFields(d);
                 } else {
-                    Map<String, Schema.SObjectField> fieldMap = d.fields.getMap();
-                    for (String f : req.fields.split('[,\\s]+')) {
-                        if (String.isBlank(f)) {
+                    // Comma-separated, so labels such as "Close Date" work; a
+                    // space-separated list of API names is still accepted.
+                    for (String part : req.fields.split('[,;\\n]+')) {
+                        if (String.isBlank(part)) {
                             continue;
                         }
-                        Schema.SObjectField field = fieldMap.get(f.trim().toLowerCase());
-                        if (field == null) {
-                            throw new AgentLedgerRecordSupport.RecordException(d.getName() + ' has no field named ' + f.trim() + '.');
+                        Schema.SObjectField field = AgentLedgerRecordSupport.resolveField(d, part);
+                        if (field != null) {
+                            addOnce(fieldNames, field.getDescribe().getName());
+                            continue;
                         }
-                        fieldNames.add(field.getDescribe().getName());
+                        List<String> found = new List<String>();
+                        List<String> unknown = new List<String>();
+                        for (String f : part.trim().split('\\s+')) {
+                            Schema.SObjectField single = AgentLedgerRecordSupport.resolveField(d, f);
+                            if (single == null) {
+                                unknown.add(f);
+                            } else {
+                                found.add(single.getDescribe().getName());
+                            }
+                        }
+                        if (!unknown.isEmpty()) {
+                            // Nothing matched: the whole phrase was meant as one name.
+                            throw new AgentLedgerRecordSupport.RecordException(
+                                AgentLedgerRecordSupport.noSuchField(d, found.isEmpty() ? part : unknown[0]));
+                        }
+                        for (String n : found) {
+                            addOnce(fieldNames, n);
+                        }
                     }
                 }
                 String nameField = AgentLedgerRecordSupport.nameField(d);
@@ -116,5 +135,11 @@ public with sharing class GetRecordAgentLedgerAction {
             results.add(res);
         }
         return results;
+    }
+
+    private static void addOnce(List<String> names, String name) {
+        if (!names.contains(name)) {
+            names.add(name);
+        }
     }
 }

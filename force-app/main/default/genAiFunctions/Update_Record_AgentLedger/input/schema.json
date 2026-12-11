@@ -16,7 +16,7 @@
     },
     "fieldValues": {
       "title": "Field Values",
-      "description": "The fields to set, as a JSON object of field API names and values, for example {\"Status\": \"Escalated\"}.",
+      "description": "The fields to set, as a JSON object of field API names (or labels) and values, for example {\"Status\": \"Escalated\"}.",
       "lightning:type": "lightning__textType",
       "lightning:isPII": false,
       "copilotAction:isUserInput": false

@@ -96,6 +96,54 @@ private class AgentLedgerRecordedActionsTest {
         System.assertNotEquals(got.sessionId, updateCase(other.Id, '{"Status": "Escalated"}', AGENT, null).sessionId);
     }
 
+    private static GetRecordAgentLedgerAction.Result getFields(Id recordId, String fields) {
+        GetRecordAgentLedgerAction.Request get = new GetRecordAgentLedgerAction.Request();
+        get.recordId = recordId;
+        get.fields = fields;
+        get.agentId = AGENT;
+        return GetRecordAgentLedgerAction.execute(new List<GetRecordAgentLedgerAction.Request>{ get })[0];
+    }
+
+    @isTest
+    static void fieldsCanBeNamedByTheirLabels() {
+        settings('Activity_Log', '"Never_Store_Fields__c":"Opportunity.StageName"');
+        Opportunity o = new Opportunity(Name = 'Label test', StageName = 'Prospecting', CloseDate = Date.today().addDays(30),
+                                        Amount = 20000, NextStep = 'Demo');
+        insert o;
+
+        // Labels, including ones with spaces, as agents see them on the page.
+        GetRecordAgentLedgerAction.Result got = getFields(o.Id, 'Amount, Close Date, Next Step, Stage');
+        System.assert(got.success, got.errorMessage);
+        Map<String, Object> values = (Map<String, Object>) System.JSON.deserializeUntyped(got.recordJson);
+        System.assert(values.containsKey('CloseDate') && values.containsKey('NextStep') && values.containsKey('StageName'), got.recordJson);
+
+        // A space-separated list of API names still works.
+        System.assert(getFields(o.Id, 'Amount NextStep').success);
+
+        GetRecordAgentLedgerAction.Result unknown = getFields(o.Id, 'Amount, Close Daet');
+        System.assert(!unknown.success);
+        System.assert(unknown.errorMessage.contains('no field named Close Daet'), unknown.errorMessage);
+        unknown = getFields(o.Id, 'Amount Stagee');
+        System.assert(unknown.errorMessage.contains('no field named Stagee'), unknown.errorMessage);
+
+        // An update by label changes the field, and a never-store field named by
+        // its label keeps its value out of the log.
+        UpdateRecordAgentLedgerAction.Result res = updateCase(o.Id, '{"Stage": "Needs Analysis"}', AGENT, null);
+        System.assert(res.success, res.errorMessage);
+        System.assertEquals('Needs Analysis', [SELECT StageName FROM Opportunity WHERE Id = :o.Id].StageName);
+        for (Agent_Audit_Record__c e : [SELECT Input_Context__c, Field_Changes__c FROM Agent_Audit_Record__c
+                                        WHERE Audit_Session__c = :res.sessionId AND Action_Type__c = 'Data_Change']) {
+            System.assert(e.Input_Context__c == null || !e.Input_Context__c.contains('Needs Analysis'), e.Input_Context__c);
+            System.assert(e.Field_Changes__c == null || !e.Field_Changes__c.contains('Needs Analysis'), e.Field_Changes__c);
+        }
+
+        // The same field twice (label and API name) is refused.
+        UpdateRecordAgentLedgerAction.Result twice = updateCase(o.Id, '{"Stage": "Qualification", "StageName": "Qualification"}', AGENT, null);
+        System.assert(!twice.success);
+        System.assert(twice.errorMessage.contains('more than once'), twice.errorMessage);
+        System.assertEquals('Needs Analysis', [SELECT StageName FROM Opportunity WHERE Id = :o.Id].StageName);
+    }
+
     @isTest
     static void invalidRequestsChangeNothingAndAreLoggedAsErrors() {
         settings('Activity_Log', null);

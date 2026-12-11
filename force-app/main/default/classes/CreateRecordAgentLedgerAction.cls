@@ -12,7 +12,7 @@ public with sharing class CreateRecordAgentLedgerAction {
         @InvocableVariable(label='Object' description='API name of the object, e.g. Task or Case.' required=true)
         public String objectApiName;
 
-        @InvocableVariable(label='Field Values' description='The fields to set, as a JSON object of field API names and values, e.g. {"Subject": "Call the customer", "WhatId": "006..."}.' required=true)
+        @InvocableVariable(label='Field Values' description='The fields to set, as a JSON object of field API names (or labels) and values, e.g. {"Subject": "Call the customer", "WhatId": "006..."}.' required=true)
         public String fieldValues;
 
         @InvocableVariable(label='Reasoning' description='Why the agent is creating this record, in plain language. Shown in the activity log.' required=true)
@@ -77,6 +77,7 @@ public with sharing class CreateRecordAgentLedgerAction {
             List<Schema.DescribeFieldResult> fields = new List<Schema.DescribeFieldResult>();
             for (String key : values.keySet()) {
                 Schema.DescribeFieldResult fd = AgentLedgerRecordSupport.writableField(d, key, true);
+                AgentLedgerRecordSupport.refuseRepeat(fields, fd);
                 record.put(fd.getName(), AgentLedgerRecordSupport.coerce(fd, values.get(key)));
                 fields.add(fd);
             }
