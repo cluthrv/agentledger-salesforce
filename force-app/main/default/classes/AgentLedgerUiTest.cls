@@ -211,6 +211,16 @@ private class AgentLedgerUiTest {
             agentSetting.policyReference = 'Escalation Policy v3';
             AgentLedgerSetupController.saveSetting(agentSetting);
 
+            AgentLedgerSetupController.SettingView tooLong = new AgentLedgerSetupController.SettingView();
+            tooLong.agentApiName = 'case-escalation-agent';
+            tooLong.policyReference = 'x'.repeat(256);
+            try {
+                AgentLedgerSetupController.saveSetting(tooLong);
+                System.assert(false, 'a policy reference longer than its field is refused before saving');
+            } catch (AuraHandledException e) {
+                System.assert(true);
+            }
+
             AgentLedgerSetupController.SettingView noId = new AgentLedgerSetupController.SettingView();
             try {
                 AgentLedgerSetupController.saveSetting(noId);
@@ -234,20 +244,10 @@ private class AgentLedgerUiTest {
         System.assertEquals(40, AgentLedgerSetupController.developerNameFor('a'.repeat(60)).length());
     }
 
-    private class FakeDeployContext extends Metadata.DeployCallbackContext {
-        private Id jobId;
-        FakeDeployContext(Id jobId) {
-            this.jobId = jobId;
-        }
-        public override Id getCallbackJobId() {
-            return jobId;
-        }
-    }
-
     @isTest
     static void aFailedSettingsSaveIsReportedToTheSetupPage() {
-        Id failedJob = Id.valueOf('0Af000000000001');
-        Id goodJob = Id.valueOf('0Af000000000002');
+        String failedJob = 'aaaa1111bbbb2222cccc3333dddd4444';
+        String goodJob = 'eeee5555ffff6666aaaa7777bbbb8888';
 
         Metadata.DeployResult failed = new Metadata.DeployResult();
         failed.status = Metadata.DeployStatus.Failed;
@@ -256,23 +256,24 @@ private class AgentLedgerUiTest {
         problem.problem = 'Policy Reference: data value too large';
         failed.details = new Metadata.DeployDetails();
         failed.details.componentFailures = new List<Metadata.DeployMessage>{ problem };
-        new AgentLedgerSettingsCallback().handleResult(failed, new FakeDeployContext(failedJob));
+        new AgentLedgerSettingsCallback(failedJob).handleResult(failed, null);
 
         Metadata.DeployResult ok = new Metadata.DeployResult();
         ok.status = Metadata.DeployStatus.Succeeded;
-        new AgentLedgerSettingsCallback().handleResult(ok, new FakeDeployContext(goodJob));
+        new AgentLedgerSettingsCallback(goodJob).handleResult(ok, null);
 
         // A result from two days ago is removed when the next one is kept.
         insert new AgentLedger_Save_Status__c(Name = 'old', Completed_At__c = System.now().addDays(-2));
-        new AgentLedgerSettingsCallback().handleResult(ok, new FakeDeployContext(goodJob));
+        new AgentLedgerSettingsCallback(goodJob).handleResult(ok, null);
         System.assertEquals(null, AgentLedger_Save_Status__c.getInstance('old'), 'results older than a day are removed');
 
-        AgentLedger_Save_Status__c failedRow = AgentLedger_Save_Status__c.getInstance(String.valueOf(failedJob));
+        AgentLedger_Save_Status__c failedRow = AgentLedger_Save_Status__c.getInstance(failedJob);
         System.assertEquals(false, failedRow.Succeeded__c);
         System.assert(failedRow.Message__c.contains('test failure') && failedRow.Message__c.contains('too large'), failedRow.Message__c);
 
         // No job, no result: nothing is kept and nothing throws.
-        new AgentLedgerSettingsCallback().handleResult(null, null);
+        new AgentLedgerSettingsCallback(null).handleResult(null, null);
+        System.assertEquals(2, [SELECT COUNT() FROM AgentLedger_Save_Status__c], 'a save with no token keeps nothing');
         System.assert(AgentLedgerSettingsCallback.describeFailure(null).contains('did not report'));
 
         if (AgentLedgerSetupController.canEdit()) {
@@ -281,7 +282,7 @@ private class AgentLedgerUiTest {
             System.assert(st.message.contains('too large'));
             st = AgentLedgerSetupController.getSaveStatus(goodJob);
             System.assert(st.done && st.succeeded, 'a good save is reported as applied');
-            st = AgentLedgerSetupController.getSaveStatus(Id.valueOf('0Af000000000003'));
+            st = AgentLedgerSetupController.getSaveStatus('cccc9999dddd0000eeee1111ffff2222');
             System.assert(!st.done, 'a save still running is not done');
             System.assert(!AgentLedgerSetupController.getSaveStatus(null).done);
         }

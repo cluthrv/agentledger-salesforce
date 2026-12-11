@@ -429,7 +429,7 @@ export default class AgentLedgerSetup extends NavigationMixin(LightningElement) 
         setTimeout(async () => {
             let status;
             try {
-                status = await getSaveStatus({ jobId });
+                status = await getSaveStatus({ token: jobId });
             } catch {
                 status = null;
             }

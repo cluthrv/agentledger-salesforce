@@ -2,27 +2,35 @@
  * AgentLedgerSettingsCallback
  *
  * Receives the result of saving AgentLedger settings through the Metadata API
- * and keeps it, named by the deployment Id, so the Setup page can tell the
+ * and keeps it, named by a token the Setup page polls with, so it can tell the
  * admin whether the save applied. Results older than a day are removed.
  */
 public with sharing class AgentLedgerSettingsCallback implements Metadata.DeployCallback {
+    // Metadata.DeployCallbackContext gives the Apex job Id, not the deployment
+    // Id enqueueDeployment returns, so the save carries its own token.
+    private final String token;
+
+    public AgentLedgerSettingsCallback(String token) {
+        this.token = token;
+    }
+
     public void handleResult(Metadata.DeployResult result, Metadata.DeployCallbackContext context) {
         Boolean ok = result != null && result.status == Metadata.DeployStatus.Succeeded;
         String message = ok ? null : describeFailure(result);
         if (!ok) {
             System.debug(LoggingLevel.ERROR, 'AgentLedger settings were not saved: ' + message);
         }
-        record(context == null ? null : context.getCallbackJobId(), ok, message);
+        record(token, ok, message);
     }
 
     @TestVisible
-    private static void record(Id jobId, Boolean ok, String message) {
-        if (jobId == null) {
+    private static void record(String token, Boolean ok, String message) {
+        if (String.isBlank(token)) {
             return;
         }
         try {
             AgentLedger_Save_Status__c status = new AgentLedger_Save_Status__c(
-                Name = String.valueOf(jobId),
+                Name = token.left(38),
                 Succeeded__c = ok,
                 Message__c = message == null ? null : message.abbreviate(255),
                 Completed_At__c = System.now()

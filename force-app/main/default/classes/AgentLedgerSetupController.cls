@@ -170,10 +170,10 @@ public with sharing class AgentLedgerSetupController {
 
     /**
      * Save a setting: the org default (developerName Org_Default) or an agent's.
-     * Returns the Metadata API deployment Id; the change applies when it completes.
+     * Returns a token for getSaveStatus; the change applies when the deployment completes.
      */
     @AuraEnabled
-    public static Id saveSetting(SettingView setting) {
+    public static String saveSetting(SettingView setting) {
         requireEditor();
         if (setting == null) {
             throw new AuraHandledException('Nothing to save.');
@@ -210,7 +210,9 @@ public with sharing class AgentLedgerSetupController {
         if (Test.isRunningTest()) {
             return null; // the Metadata API cannot deploy from tests
         }
-        return Metadata.Operations.enqueueDeployment(container, new AgentLedgerSettingsCallback());
+        String token = EncodingUtil.convertToHex(Crypto.generateAesKey(128));
+        Metadata.Operations.enqueueDeployment(container, new AgentLedgerSettingsCallback(token));
+        return token;
     }
 
     public class SaveStatus {
@@ -219,15 +221,15 @@ public with sharing class AgentLedgerSetupController {
         @AuraEnabled public String message;
     }
 
-    /** Whether a settings save (by the deployment Id saveSetting returned) has finished, and how. */
+    /** Whether a settings save (by the token saveSetting returned) has finished, and how. */
     @AuraEnabled
-    public static SaveStatus getSaveStatus(Id jobId) {
+    public static SaveStatus getSaveStatus(String token) {
         requireEditor();
         SaveStatus st = new SaveStatus();
-        if (jobId == null) {
+        if (String.isBlank(token) || token.length() > 38) {
             return st;
         }
-        AgentLedger_Save_Status__c row = AgentLedger_Save_Status__c.getInstance(String.valueOf(jobId));
+        AgentLedger_Save_Status__c row = AgentLedger_Save_Status__c.getInstance(token);
         if (row != null) {
             st.done = true;
             st.succeeded = row.Succeeded__c == true;
@@ -353,6 +355,15 @@ public with sharing class AgentLedgerSetupController {
         }
         if (setting.autoCloseMinutes != null && (setting.autoCloseMinutes < 1 || setting.autoCloseMinutes > 10080)) {
             throw new AuraHandledException('Auto-close must be between 1 and 10080 minutes (one week).');
+        }
+        if (setting.policyReference != null && setting.policyReference.length() > 255) {
+            throw new AuraHandledException('Policy reference can be at most 255 characters.');
+        }
+        if (setting.policyText != null && setting.policyText.length() > 32768) {
+            throw new AuraHandledException('Policy text can be at most 32768 characters.');
+        }
+        if (setting.neverStoreFields != null && setting.neverStoreFields.length() > 32768) {
+            throw new AuraHandledException('Never-store fields can be at most 32768 characters.');
         }
         if (!isOrg) {
             if (setting.agentApiName.trim().length() > 255) {
