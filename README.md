@@ -134,6 +134,16 @@ the auto-close job are kept. Deploying from source instead, use
 `scripts/deploy.mjs`: Salesforce does not deploy Apex while a scheduled job is
 pending, and the script pauses and resumes the auto-close job for you.
 
+**Changes in 0.1.0-25 to check when upgrading:**
+
+- **AgentLedger can no longer be turned off for one agent.** The Agent Id comes
+  from the agent, so a per-agent switch could be used to skip the log. Agents
+  that were turned off are recorded again, and the Setup page marks them. Only
+  the org-wide switch turns AgentLedger off. To keep an agent out of the log,
+  do not give it the AgentLedger actions.
+- **A lookup that names no fields keeps only the field names,** not their
+  values. Name the fields in Get Record (AgentLedger) to keep their values.
+
 ## Documentation
 
 - [GUIDE.md](GUIDE.md): connecting an agent, the data model, hashing,

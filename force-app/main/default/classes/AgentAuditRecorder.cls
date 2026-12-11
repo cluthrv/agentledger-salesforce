@@ -395,8 +395,7 @@ public with sharing class AgentAuditRecorder {
     }
 
     /** The size of the long text fields on an entry. */
-    @TestVisible
-    private static final Integer LONG_TEXT = 131072;
+    public static final Integer LONG_TEXT = 131072;
 
     /**
      * A value cut to fit its field, with a visible note, so an oversized value

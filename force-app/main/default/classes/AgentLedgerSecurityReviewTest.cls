@@ -80,6 +80,68 @@ private class AgentLedgerSecurityReviewTest {
         System.assert(rejects(longId, 'a', false), 'Agent Id too long');
     }
 
+    @isTest
+    static void lookupResultsStayValidAndCheckable() {
+        // Too big for the field: the longest values give way, and the JSON stays whole.
+        Map<String, Object> values = new Map<String, Object>{
+            'Subject' => 'short', 'Description' => 'x'.repeat(AgentAuditRecorder.LONG_TEXT)
+        };
+        String json = AgentLedgerRecordSupport.serializeValuesWithin(values, AgentAuditRecorder.LONG_TEXT);
+        System.assert(json.length() <= AgentAuditRecorder.LONG_TEXT);
+        Map<String, Object> back = (Map<String, Object>) System.JSON.deserializeUntyped(json);
+        System.assertEquals('short', back.get('Subject'));
+        System.assertEquals(AgentLedgerRecordSupport.TOO_LONG, back.get('Description'));
+
+        AgentLedgerRecordSupport.FieldChange big = new AgentLedgerRecordSupport.FieldChange();
+        big.field = 'Description'; big.label = 'Description';
+        big.before = 'y'.repeat(AgentAuditRecorder.LONG_TEXT); big.after = 'z';
+        String changes = AgentLedgerRecordSupport.serializeChanges(new List<AgentLedgerRecordSupport.FieldChange>{ big });
+        System.assert(changes.length() <= AgentAuditRecorder.LONG_TEXT);
+        System.assert(changes.contains(AgentLedgerRecordSupport.TOO_LONG) && changes.contains('"after":"z"'), changes.left(200));
+
+        // A result that cannot be checked field by field is not shown, on the timeline or in an export.
+        Map<String, Schema.SObjectField> caseFields = Schema.SObjectType.Case.fields.getMap();
+        String cut = '{"Subject":"a","Description":"cut off';
+        System.assertEquals(AgentLedgerTimelineController.UNCHECKABLE, AgentLedgerTimelineController.readableResult(cut, caseFields));
+        System.assertEquals(AgentLedgerTimelineController.UNCHECKABLE,
+            AgentLedgerTimelineController.readableResult('{"Subject":{"nested":1}}', caseFields));
+        System.assertEquals('{"note":"agent text"}', AgentLedgerTimelineController.readableResult('{"note":"agent text"}', null),
+            'what an agent wrote about no particular object is shown as written');
+
+        Agent_Audit_Record__c e = new Agent_Audit_Record__c(Target_Object__c = 'Case', Output_Result__c = cut);
+        List<String> hidden = AgentLedgerEvidence.hideUnreadableFields(e);
+        System.assert(!hidden.isEmpty());
+        System.assert(!e.Output_Result__c.contains('cut off'), 'the export leaves it out');
+
+        Agent_Audit_Record__c badChanges = new Agent_Audit_Record__c(Target_Object__c = 'Case', Field_Changes__c = '[{"field":"Sub',
+            Output_Result__c = 'Subject: a → b');
+        AgentLedgerEvidence.hideUnreadableFields(badChanges);
+        System.assert(!badChanges.Field_Changes__c.contains('Sub') && !badChanges.Output_Result__c.contains('a → b'));
+    }
+
+    @isTest
+    static void aLookupOfEveryFieldKeepsOnlyTheNames() {
+        AgentLedgerSettings.recordsForTest = (List<AgentLedger_Setting__mdt>) System.JSON.deserialize(
+            '[{"DeveloperName":"Org_Default","Enabled__c":true,"Mode__c":"Activity_Log","Store_Field_Values__c":true}]',
+            List<AgentLedger_Setting__mdt>.class);
+        Case c = new Case(Subject = 'Customer phone 555-0100', Status = 'New', Origin = 'Web');
+        insert c;
+        GetRecordAgentLedgerAction.Request g = new GetRecordAgentLedgerAction.Request();
+        g.agentId = 'case-escalation-agent'; g.recordId = c.Id;
+        GetRecordAgentLedgerAction.Result all = GetRecordAgentLedgerAction.execute(new List<GetRecordAgentLedgerAction.Request>{ g })[0];
+        System.assert(all.success, all.errorMessage);
+        System.assert(all.recordJson.contains('555-0100'), 'the agent still gets the values');
+        Agent_Audit_Record__c stored = [SELECT Output_Result__c, Input_Context__c FROM Agent_Audit_Record__c WHERE Audit_Session__c = :all.sessionId];
+        System.assert(!stored.Output_Result__c.contains('555-0100'), 'but the log keeps only the field names');
+        System.assert(stored.Output_Result__c.contains('"Subject"'));
+        System.assert(stored.Input_Context__c.contains('values not stored'), stored.Input_Context__c);
+
+        g.fields = 'Subject';
+        GetRecordAgentLedgerAction.Result named = GetRecordAgentLedgerAction.execute(new List<GetRecordAgentLedgerAction.Request>{ g })[0];
+        System.assert([SELECT Output_Result__c FROM Agent_Audit_Record__c WHERE Audit_Session__c = :named.sessionId
+                       ORDER BY Sequence_Number__c DESC LIMIT 1].Output_Result__c.contains('555-0100'), 'a named field keeps its value');
+    }
+
     private static Boolean rejects(AgentLedgerSetupController.SettingView s, String devName, Boolean isOrg) {
         try {
             AgentLedgerSetupController.validate(s, devName, isOrg);

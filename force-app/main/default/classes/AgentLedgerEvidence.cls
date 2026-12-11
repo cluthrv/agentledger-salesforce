@@ -190,7 +190,13 @@ public without sharing class AgentLedgerEvidence {
                     e.Output_Result__c = HIDDEN;
                 }
             } catch (Exception ex) {
-                // Not a list of changes: exported as stored.
+                // Cannot be checked field by field: left out, with the values it repeats.
+                e.Field_Changes__c = HIDDEN;
+                e.Summary__c = HIDDEN;
+                e.Input_Context__c = HIDDEN;
+                e.Output_Result__c = HIDDEN;
+                hiddenFields.add('(field changes)');
+                return hiddenFields;
             }
         }
         if (String.isNotBlank(e.Output_Result__c) && e.Output_Result__c.trim().startsWith('{')) {
@@ -198,6 +204,10 @@ public without sharing class AgentLedgerEvidence {
                 Map<String, Object> values = (Map<String, Object>) JSON.deserializeUntyped(e.Output_Result__c);
                 Boolean changed = false;
                 for (String name : values.keySet()) {
+                    Object value = values.get(name);
+                    if (value instanceof Map<String, Object> || value instanceof List<Object>) {
+                        throw new JSONException('nested');
+                    }
                     if (!AgentLedgerAccess.canReadField(fields, name)) {
                         values.put(name, HIDDEN);
                         if (!hiddenFields.contains(name)) {
@@ -210,7 +220,9 @@ public without sharing class AgentLedgerEvidence {
                     e.Output_Result__c = JSON.serialize(values);
                 }
             } catch (Exception ex) {
-                // Not a JSON object of values: exported as stored.
+                // Cannot be checked field by field: left out.
+                e.Output_Result__c = HIDDEN;
+                hiddenFields.add('(lookup result)');
             }
         }
         return hiddenFields;

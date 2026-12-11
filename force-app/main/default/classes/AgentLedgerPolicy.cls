@@ -87,19 +87,156 @@ public inherited sharing class AgentLedgerPolicy {
         return def;
     }
 
+    /**
+     * Where agent definitions are read from. Tests replace it with fixed rows,
+     * so every branch runs with known data, whatever agents the org has.
+     */
+    @TestVisible
+    private static Source source = new Source();
+
+    public class PlannerRow {
+        public String id;
+        public String developerName;
+        public String linkedVersionId;
+        public PlannerRow(String id, String developerName, String linkedVersionId) {
+            this.id = id;
+            this.developerName = developerName;
+            this.linkedVersionId = linkedVersionId;
+        }
+    }
+
+    public class VersionRow {
+        public String id;
+        public Decimal versionNumber;
+        public String status;
+        public VersionRow(String id, Decimal versionNumber, String status) {
+            this.id = id;
+            this.versionNumber = versionNumber;
+            this.status = status;
+        }
+    }
+
+    public class PluginRow {
+        public String id;
+        public String developerName;
+        public String label;
+        public String description;
+        public String scope;
+        public PluginRow(String id, String developerName, String label, String description, String scope) {
+            this.id = id;
+            this.developerName = developerName;
+            this.label = label;
+            this.description = description;
+            this.scope = scope;
+        }
+    }
+
+    public class InstructionRow {
+        public String pluginId;
+        public String name;
+        public String text;
+        public InstructionRow(String pluginId, String name, String text) {
+            this.pluginId = pluginId;
+            this.name = name;
+            this.text = text;
+        }
+    }
+
+    /** Reads agent definitions from the org. */
+    @TestVisible
+    public virtual class Source {
+        public virtual List<PlannerRow> planners(String developerName) {
+            List<PlannerRow> rows = new List<PlannerRow>();
+            for (GenAiPlannerDefinition p : [SELECT Id, DeveloperName, LinkedBotVersionId
+                                             FROM GenAiPlannerDefinition WHERE DeveloperName = :developerName LIMIT 1]) {
+                rows.add(new PlannerRow(p.Id, p.DeveloperName, p.LinkedBotVersionId));
+            }
+            return rows;
+        }
+
+        public virtual List<PlannerRow> plannersLike(String prefix) {
+            List<PlannerRow> rows = new List<PlannerRow>();
+            for (GenAiPlannerDefinition p : [SELECT Id, DeveloperName, LinkedBotVersionId
+                                             FROM GenAiPlannerDefinition WHERE DeveloperName LIKE :prefix]) {
+                rows.add(new PlannerRow(p.Id, p.DeveloperName, p.LinkedBotVersionId));
+            }
+            return rows;
+        }
+
+        /** The agent's versions, highest number first. */
+        public virtual List<VersionRow> versions(String agentName) {
+            List<VersionRow> rows = new List<VersionRow>();
+            for (BotVersion v : [SELECT Id, VersionNumber, Status FROM BotVersion
+                                 WHERE BotDefinition.DeveloperName = :agentName ORDER BY VersionNumber DESC]) {
+                rows.add(new VersionRow(v.Id, v.VersionNumber, v.Status));
+            }
+            return rows;
+        }
+
+        public virtual List<VersionRow> version(String versionId) {
+            List<VersionRow> rows = new List<VersionRow>();
+            for (BotVersion v : [SELECT Id, VersionNumber, Status FROM BotVersion WHERE Id = :versionId]) {
+                rows.add(new VersionRow(v.Id, v.VersionNumber, v.Status));
+            }
+            return rows;
+        }
+
+        /** The subagents linked to a planner (this also covers subagents added from the Asset Library). */
+        public virtual List<String> pluginIds(String plannerId) {
+            List<String> ids = new List<String>();
+            for (GenAiPlannerFunctionDef link : [SELECT Plugin FROM GenAiPlannerFunctionDef WHERE PlannerId = :plannerId]) {
+                try {
+                    ids.add(String.valueOf(Id.valueOf(link.Plugin)));
+                } catch (Exception e) {
+                    // not a subagent reference
+                }
+            }
+            return ids;
+        }
+
+        public virtual List<PluginRow> plugins(Set<String> pluginIds) {
+            Map<String, Schema.SObjectField> pluginFields = Schema.SObjectType.GenAiPluginDefinition.fields.getMap();
+            Boolean hasDescription = pluginFields.containsKey('description');
+            Boolean hasScope = pluginFields.containsKey('scope');
+            Set<Id> ids = new Set<Id>();
+            for (String i : pluginIds) {
+                ids.add(Id.valueOf(i));
+            }
+            String pluginQuery = 'SELECT Id, DeveloperName, MasterLabel'
+                + (hasDescription ? ', Description' : '') + (hasScope ? ', Scope' : '')
+                + ' FROM GenAiPluginDefinition WHERE Id IN :ids ORDER BY DeveloperName';
+            List<PluginRow> rows = new List<PluginRow>();
+            for (SObject p : Database.queryWithBinds(pluginQuery, new Map<String, Object>{ 'ids' => ids }, AccessLevel.SYSTEM_MODE)) {
+                rows.add(new PluginRow(String.valueOf(p.get('Id')), (String) p.get('DeveloperName'), (String) p.get('MasterLabel'),
+                    hasDescription ? (String) p.get('Description') : null, hasScope ? (String) p.get('Scope') : null));
+            }
+            return rows;
+        }
+
+        public virtual List<InstructionRow> instructions(Set<String> pluginIds) {
+            Set<Id> ids = new Set<Id>();
+            for (String i : pluginIds) {
+                ids.add(Id.valueOf(i));
+            }
+            List<InstructionRow> rows = new List<InstructionRow>();
+            for (GenAiPluginInstructionDef ins : [SELECT DeveloperName, Description, GenAiPluginDefinitionId
+                                                  FROM GenAiPluginInstructionDef
+                                                  WHERE GenAiPluginDefinitionId IN :ids ORDER BY DeveloperName]) {
+                rows.add(new InstructionRow(String.valueOf(ins.GenAiPluginDefinitionId), ins.DeveloperName, ins.Description));
+            }
+            return rows;
+        }
+    }
+
     /** The agent's active version, or its highest-numbered one if none is active. */
-    private static Id activeVersionId(String agentName) {
-        List<BotVersion> versions = [
-            SELECT Id, Status FROM BotVersion
-            WHERE BotDefinition.DeveloperName = :agentName
-            ORDER BY VersionNumber DESC
-        ];
-        for (BotVersion v : versions) {
-            if (v.Status == 'Active') {
-                return v.Id;
+    private static String activeVersionId(String agentName) {
+        List<VersionRow> versions = source.versions(agentName);
+        for (VersionRow v : versions) {
+            if (v.status == 'Active') {
+                return v.id;
             }
         }
-        return versions.isEmpty() ? null : versions[0].Id;
+        return versions.isEmpty() ? null : versions[0].id;
     }
 
     /**
@@ -110,7 +247,11 @@ public inherited sharing class AgentLedgerPolicy {
      */
     @TestVisible
     private static Boolean isAgentScript(Id plannerId, List<String> subagentNames) {
-        String suffix = '_' + String.valueOf(plannerId).left(15);
+        return isAgentScript(String.valueOf(plannerId), subagentNames);
+    }
+
+    private static Boolean isAgentScript(String plannerId, List<String> subagentNames) {
+        String suffix = '_' + plannerId.left(15);
         for (String n : subagentNames) {
             if (n != null && n.endsWith(suffix)) {
                 return true;
@@ -120,23 +261,17 @@ public inherited sharing class AgentLedgerPolicy {
     }
 
     /** The agent's version and its subagents' instructions as canonical JSON, or null if no such agent. */
+    @TestVisible
     private static AgentDefinition readDefinition(String agentName) {
-        List<GenAiPlannerDefinition> planners = [
-            SELECT Id, DeveloperName, LinkedBotVersionId
-            FROM GenAiPlannerDefinition WHERE DeveloperName = :agentName LIMIT 1
-        ];
+        List<PlannerRow> planners = source.planners(agentName);
         if (planners.isEmpty()) {
             // Agents built in the new Agentforce Builder (Agent Script) have one
             // planner per version, named <agent>_v<n>: use the active version's.
-            Id versionId = activeVersionId(agentName);
+            String versionId = activeVersionId(agentName);
             if (versionId != null) {
                 // LinkedBotVersionId cannot be filtered on in a query.
-                String prefix = agentName + '_v%';
-                for (GenAiPlannerDefinition p : [
-                    SELECT Id, DeveloperName, LinkedBotVersionId
-                    FROM GenAiPlannerDefinition WHERE DeveloperName LIKE :prefix
-                ]) {
-                    if (p.LinkedBotVersionId == versionId) {
+                for (PlannerRow p : source.plannersLike(agentName + '_v%')) {
+                    if (p.linkedVersionId != null && p.linkedVersionId.left(15) == versionId.left(15)) {
                         planners.add(p);
                         break;
                     }
@@ -146,65 +281,36 @@ public inherited sharing class AgentLedgerPolicy {
         if (planners.isEmpty()) {
             return null;
         }
-        GenAiPlannerDefinition planner = planners[0];
+        PlannerRow planner = planners[0];
 
         String version = agentName;
-        if (planner.LinkedBotVersionId != null) {
-            List<BotVersion> versions = [SELECT VersionNumber, Status FROM BotVersion WHERE Id = :planner.LinkedBotVersionId];
+        if (planner.linkedVersionId != null) {
+            List<VersionRow> versions = source.version(planner.linkedVersionId);
             if (!versions.isEmpty()) {
-                version = agentName + ' v' + versions[0].VersionNumber + ' (' + versions[0].Status + ')';
+                version = agentName + ' v' + versions[0].versionNumber + ' (' + versions[0].status + ')';
             }
         }
 
-        // The agent's subagents, through the planner-to-subagent junction (this
-        // also covers subagents added from the Asset Library).
-        Set<Id> pluginIds = new Set<Id>();
-        for (GenAiPlannerFunctionDef link : [SELECT Plugin FROM GenAiPlannerFunctionDef WHERE PlannerId = :planner.Id]) {
-            try {
-                pluginIds.add(Id.valueOf(link.Plugin));
-            } catch (Exception e) {
-                // not a subagent reference
+        List<PluginRow> plugins = source.plugins(new Set<String>(source.pluginIds(planner.id)));
+        Map<String, List<Object>> instructionsByPlugin = new Map<String, List<Object>>();
+        for (PluginRow p : plugins) {
+            instructionsByPlugin.put(p.id, new List<Object>());
+        }
+        for (InstructionRow ins : source.instructions(instructionsByPlugin.keySet())) {
+            List<Object> pluginInstructions = instructionsByPlugin.get(ins.pluginId);
+            if (pluginInstructions != null) {
+                pluginInstructions.add(new Map<String, Object>{ 'name' => ins.name, 'text' => ins.text });
             }
-        }
-
-        Map<String, Schema.SObjectField> pluginFields = Schema.SObjectType.GenAiPluginDefinition.fields.getMap();
-        Boolean hasDescription = pluginFields.containsKey('description');
-        Boolean hasScope = pluginFields.containsKey('scope');
-        String pluginQuery = 'SELECT Id, DeveloperName, MasterLabel'
-            + (hasDescription ? ', Description' : '') + (hasScope ? ', Scope' : '')
-            + ' FROM GenAiPluginDefinition WHERE Id IN :pluginIds ORDER BY DeveloperName';
-        List<SObject> plugins = Database.queryWithBinds(pluginQuery, new Map<String, Object>{ 'pluginIds' => pluginIds }, AccessLevel.SYSTEM_MODE);
-
-        Map<Id, List<Object>> instructionsByPlugin = new Map<Id, List<Object>>();
-        for (SObject p : plugins) {
-            instructionsByPlugin.put((Id) p.get('Id'), new List<Object>());
-        }
-        for (GenAiPluginInstructionDef ins : [
-            SELECT DeveloperName, Description, GenAiPluginDefinitionId
-            FROM GenAiPluginInstructionDef
-            WHERE GenAiPluginDefinitionId IN :instructionsByPlugin.keySet()
-            ORDER BY DeveloperName
-        ]) {
-            instructionsByPlugin.get(ins.GenAiPluginDefinitionId).add(new Map<String, Object>{
-                'name' => ins.DeveloperName,
-                'text' => ins.Description
-            });
         }
 
         List<Map<String, Object>> subagents = new List<Map<String, Object>>();
         List<String> names = new List<String>();
-        for (SObject p : plugins) {
-            names.add((String) p.get('DeveloperName'));
-            subagents.add(subagent(
-                (String) p.get('DeveloperName'),
-                (String) p.get('MasterLabel'),
-                hasDescription ? (String) p.get('Description') : null,
-                hasScope ? (String) p.get('Scope') : null,
-                instructionsByPlugin.get((Id) p.get('Id'))));
+        for (PluginRow p : plugins) {
+            names.add(p.developerName);
+            subagents.add(subagent(p.developerName, p.label, p.description, p.scope, instructionsByPlugin.get(p.id)));
         }
-        AgentDefinition def = buildDefinition(agentName, version, subagents,
-            isAgentScript(planner.Id, names) ? AGENT_SCRIPT_COVERAGE : null);
-        return def;
+        return buildDefinition(agentName, version, subagents,
+            isAgentScript(planner.id, names) ? AGENT_SCRIPT_COVERAGE : null);
     }
 
     /** Stated in the snapshot of a new-builder agent, so it never claims more than it holds. */

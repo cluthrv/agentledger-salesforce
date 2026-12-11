@@ -190,7 +190,8 @@ public with sharing class AgentLedgerSetupController {
         md.fullName = 'AgentLedger_Setting.' + devName;
         md.label = isOrg ? 'Org Default' : setting.agentApiName.left(40);
         md.protected_x = false;
-        addValue(md, 'Enabled__c', setting.enabled != false);
+        // Only the org default can turn AgentLedger off: an agent's Agent Id comes from the agent.
+        addValue(md, 'Enabled__c', isOrg ? setting.enabled != false : true);
         addValue(md, 'Mode__c', blankToNull(setting.mode));
         addValue(md, 'On_Log_Failure__c', blankToNull(setting.onLogFailure));
         addValue(md, 'Policy_Reference__c', blankToNull(setting.policyReference));

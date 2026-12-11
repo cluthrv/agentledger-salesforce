@@ -72,6 +72,25 @@ private class AgentLedgerChangeDetectorTest {
     }
 
     @isTest
+    static void aTurnedOffAgentIdCannotHideAChangeFromTheDetector() {
+        AgentLedgerSettings.recordsForTest = (List<AgentLedger_Setting__mdt>) System.JSON.deserialize(
+            '[{"DeveloperName":"Org_Default","Enabled__c":true,"Mode__c":"Activity_Log","Store_Field_Values__c":true},'
+            + '{"DeveloperName":"Off","Agent_Api_Name__c":"off-agent","Enabled__c":false}]', List<AgentLedger_Setting__mdt>.class);
+        AgentLedgerPolicy.definitionsForTest = new Map<String, AgentLedgerPolicy.AgentDefinition>();
+        Case c = newCase();
+        AgentLedgerChangeDetector.agentActionForTest = true;
+        // The agent opens a run under a turned-off Agent Id, then changes the record another way.
+        GetRecordAgentLedgerAction.Request g = new GetRecordAgentLedgerAction.Request();
+        g.agentId = 'off-agent'; g.recordId = c.Id; g.fields = 'Status';
+        Id runId = GetRecordAgentLedgerAction.execute(new List<GetRecordAgentLedgerAction.Request>{ g })[0].sessionId;
+        update new Case(Id = c.Id, Status = 'Escalated');
+
+        List<Agent_Audit_Record__c> es = detected();
+        System.assertEquals(1, es.size(), 'the change is still detected');
+        System.assertEquals(runId, es[0].Audit_Session__c);
+    }
+
+    @isTest
     static void fieldsSalesforceSetsItselfAreLeftOut() {
         settings('');
         AgentLedgerChangeDetector.agentActionForTest = false;

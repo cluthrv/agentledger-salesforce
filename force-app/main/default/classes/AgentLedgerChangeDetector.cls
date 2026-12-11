@@ -151,10 +151,8 @@ public without sharing class AgentLedgerChangeDetector {
     /** A change automation made to another record during a recorded action: kept for the action to log. */
     private static void collectRow(SObject row, SObject old, System.TriggerOperation op, Schema.DescribeSObjectResult d) {
         String agentId = AgentLedgerGuard.recordedAgentId();
+        // Only the org-wide switch turns detection off: an Agent Id comes from the agent.
         AgentLedgerSettings.Resolved settings = AgentLedgerSettings.forAgent(agentId);
-        if (!settings.enabled) {
-            return;
-        }
         List<AgentLedgerRecordSupport.FieldChange> changes = changes(row, old, op, d, settings);
         if (op == System.TriggerOperation.AFTER_UPDATE && changes.isEmpty()) {
             return;
@@ -210,10 +208,8 @@ public without sharing class AgentLedgerChangeDetector {
         try {
             Agent_Audit_Session__c run = openRun(row.Id);
             String agentId = run == null ? UNIDENTIFIED_AGENT : run.Agent_Id__c;
+            // Only the org-wide switch turns detection off: an Agent Id comes from the agent.
             settings = AgentLedgerSettings.forAgent(agentId);
-            if (!settings.enabled) {
-                return;
-            }
             List<AgentLedgerRecordSupport.FieldChange> changes = changes(row, old, op, d, settings);
             if (op == System.TriggerOperation.AFTER_UPDATE && changes.isEmpty()) {
                 return;
@@ -240,9 +236,6 @@ public without sharing class AgentLedgerChangeDetector {
         try {
             Agent_Audit_Session__c run = openRun(null);
             String agentId = run == null ? UNIDENTIFIED_AGENT : run.Agent_Id__c;
-            if (!AgentLedgerSettings.forAgent(agentId).enabled) {
-                return;
-            }
             Id runId = run != null ? run.Id : AgentAuditRecorder.startSession(agentId, null, 'agentforce');
             AgentAuditRecorder.recordEntry(runId, bulkEntry(rows, op, d, agentId, false));
         } catch (Exception e) {

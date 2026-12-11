@@ -71,7 +71,7 @@ public with sharing class AgentLedgerRecordSupport {
 
     /** The changes as stored in Field_Changes__c; "automatic" appears only on knock-on changes. */
     public static String serializeChanges(List<FieldChange> changes) {
-        List<Object> out = new List<Object>();
+        List<Map<String, Object>> out = new List<Map<String, Object>>();
         for (FieldChange c : changes) {
             Map<String, Object> m = new Map<String, Object>{
                 'field' => c.field, 'label' => c.label, 'before' => c.before, 'after' => c.after
@@ -81,7 +81,62 @@ public with sharing class AgentLedgerRecordSupport {
             }
             out.add(m);
         }
-        return System.JSON.serialize(out);
+        String json = System.JSON.serialize(out);
+        // Too big for the field: drop the longest values until it fits, so the JSON stays whole.
+        while (json.length() > AgentAuditRecorder.LONG_TEXT) {
+            Map<String, Object> longestChange;
+            String longestKey;
+            Integer longest = -1;
+            for (Map<String, Object> m : out) {
+                for (String k : new List<String>{ 'before', 'after' }) {
+                    Object v = m.get(k);
+                    Integer len = v instanceof String ? ((String) v).length() : 0;
+                    if (len > longest && v != TOO_LONG) {
+                        longest = len;
+                        longestChange = m;
+                        longestKey = k;
+                    }
+                }
+            }
+            if (longestChange == null || longest <= TOO_LONG.length()) {
+                break;
+            }
+            longestChange.put(longestKey, TOO_LONG);
+            json = System.JSON.serialize(out);
+        }
+        return json;
+    }
+
+    /** Stored instead of a value too long to fit in the log. */
+    public static final String TOO_LONG = '(not stored: too long)';
+
+    /** Stored instead of each value when a lookup names no fields: only the field names are kept. */
+    public static final String NOT_STORED_UNNAMED = '(not stored: the lookup named no fields)';
+
+    /**
+     * Field values as a JSON object that fits in a long text field: the
+     * longest values are replaced by a note until it fits, so it stays valid.
+     */
+    public static String serializeValuesWithin(Map<String, Object> values, Integer max) {
+        String json = System.JSON.serialize(values);
+        while (json.length() > max) {
+            String longestKey;
+            Integer longest = -1;
+            for (String k : values.keySet()) {
+                Object v = values.get(k);
+                Integer len = v instanceof String ? ((String) v).length() : 0;
+                if (len > longest && v != TOO_LONG) {
+                    longest = len;
+                    longestKey = k;
+                }
+            }
+            if (longestKey == null || longest <= TOO_LONG.length()) {
+                break;
+            }
+            values.put(longestKey, TOO_LONG);
+            json = System.JSON.serialize(values);
+        }
+        return json;
     }
 
     /** Field values from the JSON object the agent passes, e.g. {"Status":"Escalated"}. */
