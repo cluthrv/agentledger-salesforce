@@ -12,6 +12,8 @@
 public with sharing class AgentLedgerSample {
 
     public static final String AGENT_ID = 'agentledger-sample';
+    /** Only the sample code starts runs on this platform, so removal never touches an agent's runs. */
+    private static final String PLATFORM = 'sample';
     public static final String ACCOUNT_NAME = 'AgentLedger Sample Co';
     private static final String POLICY = 'Sample policy: rate an account Hot after three orders in 90 days';
 
@@ -20,7 +22,7 @@ public with sharing class AgentLedgerSample {
         Account acc = sampleAccount();
         String before = acc.Rating;
 
-        Id runId = AgentAuditRecorder.startSession(AGENT_ID, acc.Id, 'sample', POLICY);
+        Id runId = AgentAuditRecorder.startSession(AGENT_ID, acc.Id, PLATFORM, POLICY);
         // Sample runs are always tamper-evident, so Verify and Export can be tried.
         new LedgerWriter().updateRun(new Agent_Audit_Session__c(
             Id = runId, Mode__c = AgentLedgerSettings.MODE_TAMPER_EVIDENT));
@@ -65,7 +67,7 @@ public with sharing class AgentLedgerSample {
 
     /** How many sample runs exist. */
     public static Integer count() {
-        return [SELECT COUNT() FROM Agent_Audit_Session__c WHERE Agent_Id__c = :AGENT_ID];
+        return [SELECT COUNT() FROM Agent_Audit_Session__c WHERE Agent_Id__c = :AGENT_ID AND Platform__c = :PLATFORM];
     }
 
     /** The sample Account's Id, or null when there is none (or the user cannot see it). */
@@ -116,7 +118,7 @@ public with sharing class AgentLedgerSample {
         }
 
         Integer removeSampleRuns() {
-            List<Agent_Audit_Session__c> runs = [SELECT Id FROM Agent_Audit_Session__c WHERE Agent_Id__c = :AGENT_ID];
+            List<Agent_Audit_Session__c> runs = [SELECT Id FROM Agent_Audit_Session__c WHERE Agent_Id__c = :AGENT_ID AND Platform__c = :PLATFORM];
             if (runs.isEmpty()) {
                 return 0;
             }

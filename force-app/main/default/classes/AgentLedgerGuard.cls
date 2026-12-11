@@ -8,7 +8,9 @@
  *
  * For tamper-detection testing, a user with the custom permission
  * AgentLedger_Allow_Entry_Edits (permission set AgentLedger Tamper Testing)
- * may edit anyway; verification still detects every such edit.
+ * may edit entries, and nothing else: entries still cannot be created or
+ * deleted, and snapshots and protected run fields still cannot change.
+ * Verification detects every such edit.
  *
  * This raises the bar for ordinary users and admins working through the UI or
  * API. It does not stop someone who can deploy code or deactivate triggers;
@@ -132,8 +134,9 @@ public with sharing class AgentLedgerGuard {
         return allowManualEditsForTest || FeatureManagement.checkPermission(EDIT_PERMISSION);
     }
 
+    /** AgentLedger's own writes, and Apex tests that set up unusual ledger states. */
     private static Boolean bypass() {
-        return isLedgerWrite() || manualEditsAllowed();
+        return isLedgerWrite() || allowManualEditsForTest;
     }
 
     // ── Creation: only AgentLedger code creates runs, entries and snapshots ──
@@ -161,7 +164,7 @@ public with sharing class AgentLedgerGuard {
     // ── Entries ──
 
     public static void beforeEntryUpdate(List<Agent_Audit_Record__c> entries) {
-        if (bypass()) {
+        if (bypass() || manualEditsAllowed()) {
             return;
         }
         for (Agent_Audit_Record__c e : entries) {

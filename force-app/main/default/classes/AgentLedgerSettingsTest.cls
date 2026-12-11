@@ -70,11 +70,19 @@ private class AgentLedgerSettingsTest {
     }
 
     @isTest
-    static void aTurnedOffAgentRecordsNothingAndNeverFails() {
+    static void aTurnedOffAgentIdCannotSwitchLoggingOff() {
+        // Any agent could pass this Agent Id: its AgentLedger actions are still recorded.
         useRecords('[{"DeveloperName":"Org_Default","Enabled__c":true},' +
                    '{"DeveloperName":"Off","Agent_Api_Name__c":"off-agent","Enabled__c":false}]');
+        System.assertNotEquals(null, AgentLedgerRuns.findOrStart('off-agent', CASE_ID),
+            'turning one agent off stops only the change detector');
+    }
 
-        System.assertEquals(null, AgentLedgerRuns.findOrStart('off-agent', CASE_ID), 'no run for a turned-off agent');
+    @isTest
+    static void withAgentLedgerOffForTheOrgNothingIsRecordedAndNothingFails() {
+        useRecords('[{"DeveloperName":"Org_Default","Enabled__c":false}]');
+
+        System.assertEquals(null, AgentLedgerRuns.findOrStart('off-agent', CASE_ID), 'no run while AgentLedger is off');
 
         RecordAgentActionAction.Request rec = new RecordAgentActionAction.Request();
         rec.sessionId = null;
@@ -90,7 +98,8 @@ private class AgentLedgerSettingsTest {
         System.assertEquals(0, [SELECT COUNT() FROM Agent_Audit_Session__c]);
         System.assertEquals(0, [SELECT COUNT() FROM Agent_Audit_Record__c]);
 
-        // For an agent that records, a missing Session Id opens a run.
+        // Once AgentLedger is on, a missing Session Id opens a run.
+        useRecords('[{"DeveloperName":"Org_Default","Enabled__c":true}]');
         rec.agentId = 'recording-agent';
         RecordAgentActionAction.Result opened = RecordAgentActionAction.execute(new List<RecordAgentActionAction.Request>{ rec })[0];
         System.assert(opened.success, opened.errorMessage);

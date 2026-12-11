@@ -112,7 +112,7 @@ export default class AgentLedgerSetup extends NavigationMixin(LightningElement) 
         }
         const modeLabel = (m) => (MODES.find((x) => x.value === m) || {}).label;
         const status = (s) => (!s ? 'Org default'
-            : s.enabled === false ? 'Turned off'
+            : s.enabled === false ? 'Detector off'
                 : (modeLabel(shownMode(s.mode)) || 'Org default'));
         const rows = [];
         this.data.agents.forEach((a) => {

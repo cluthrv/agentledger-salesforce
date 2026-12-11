@@ -11,16 +11,19 @@ public with sharing class AgentLedgerRuns {
 
     /**
      * The open run to record into, or null when AgentLedger is turned off for
-     * this agent.
+     * the whole org. Turning one agent off only stops the change detector for
+     * it: an agent that calls AgentLedger's own actions is always recorded, so
+     * passing another agent's Agent Id can never switch logging off.
      *
      * @param agentId         the agent's Agent Id
      * @param relatedRecordId the record the step is about; may be blank
      */
     public static Id findOrStart(String agentId, String relatedRecordId) {
-        AgentLedgerSettings.Resolved settings = AgentLedgerSettings.forAgent(agentId);
-        if (!settings.enabled) {
+        refuseReserved(agentId);
+        if (!AgentLedgerSettings.orgDefault().enabled) {
             return null;
         }
+        AgentLedgerSettings.Resolved settings = AgentLedgerSettings.forAgent(agentId);
         String related = AgentAuditRecorder.normalizeId(relatedRecordId);
         DateTime activeSince = DateTime.now().addMinutes(-settings.autoCloseMinutes);
         Id me = UserInfo.getUserId();
@@ -40,8 +43,37 @@ public with sharing class AgentLedgerRuns {
         return AgentAuditRecorder.startSession(agentId, related, 'agentforce');
     }
 
-    /** The given Session Id, or the agent's open run when none is given. */
+    /**
+     * The given Session Id when it is an open run of the same agent, started by
+     * the current user; otherwise the agent's open run, as when no Session Id
+     * is given. A Session Id never lets one agent write into another's run.
+     */
     public static Id resolve(Id sessionId, String agentId, String relatedRecordId) {
-        return sessionId != null ? sessionId : findOrStart(agentId, relatedRecordId);
+        refuseReserved(agentId);
+        if (sessionId != null) {
+            Id me = UserInfo.getUserId();
+            List<Agent_Audit_Session__c> given = [SELECT Agent_Id__c FROM Agent_Audit_Session__c
+                                                  WHERE Id = :sessionId AND Status__c = :AgentAuditRecorder.STATUS_ACTIVE
+                                                    AND Started_By__c = :me LIMIT 1];
+            if (!given.isEmpty() && sameAgent(given[0].Agent_Id__c, agentId)) {
+                return sessionId;
+            }
+        }
+        return findOrStart(agentId, relatedRecordId);
     }
+
+    @TestVisible
+    private static Boolean sameAgent(String a, String b) {
+        return String.isNotBlank(a) && String.isNotBlank(b) && a.trim().equalsIgnoreCase(b.trim());
+    }
+
+    /** The sample's Agent Id belongs to AgentLedger: an agent may not use it. */
+    public static void refuseReserved(String agentId) {
+        if (agentId != null && agentId.trim().equalsIgnoreCase(AgentLedgerSample.AGENT_ID)) {
+            throw new ReservedAgentIdException('The Agent Id ' + AgentLedgerSample.AGENT_ID
+                + ' is reserved for the AgentLedger sample run. Use your agent\'s own Agent Id.');
+        }
+    }
+
+    public class ReservedAgentIdException extends Exception {}
 }

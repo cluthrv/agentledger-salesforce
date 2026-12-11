@@ -184,6 +184,7 @@ public with sharing class AgentLedgerSetupController {
         }
         String devName = isOrg ? AgentLedgerSettings.ORG_DEFAULT
             : (String.isNotBlank(setting.developerName) ? setting.developerName : developerNameFor(setting.agentApiName));
+        validate(setting, devName, isOrg);
 
         Metadata.CustomMetadata md = new Metadata.CustomMetadata();
         md.fullName = 'AgentLedger_Setting.' + devName;
@@ -304,6 +305,39 @@ public with sharing class AgentLedgerSetupController {
         v.autoCloseMinutes = 30;
         v.storeFieldValues = true;
         return v;
+    }
+
+    private static final Set<String> MODES = new Set<String>{
+        AgentLedgerSettings.MODE_ACTIVITY_LOG, AgentLedgerSettings.MODE_TAMPER_EVIDENT, AgentLedgerSettings.MODE_ANCHORED
+    };
+    private static final Set<String> ON_FAILURE = new Set<String>{
+        AgentLedgerSettings.ON_FAILURE_CONTINUE, AgentLedgerSettings.ON_FAILURE_ROLL_BACK
+    };
+
+    /** Values from the browser are checked here, not trusted. */
+    @TestVisible
+    private static void validate(SettingView setting, String devName, Boolean isOrg) {
+        if (!Pattern.matches('[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]+)*', devName) || devName.length() > 40
+                || (!isOrg && devName.equalsIgnoreCase(AgentLedgerSettings.ORG_DEFAULT))) {
+            throw new AuraHandledException('That setting name is not valid.');
+        }
+        if (String.isNotBlank(setting.mode) && !MODES.contains(setting.mode)) {
+            throw new AuraHandledException('Unknown mode: ' + setting.mode);
+        }
+        if (String.isNotBlank(setting.onLogFailure) && !ON_FAILURE.contains(setting.onLogFailure)) {
+            throw new AuraHandledException('Unknown "If logging fails" value: ' + setting.onLogFailure);
+        }
+        if (setting.autoCloseMinutes != null && (setting.autoCloseMinutes < 1 || setting.autoCloseMinutes > 10080)) {
+            throw new AuraHandledException('Auto-close must be between 1 and 10080 minutes (one week).');
+        }
+        if (!isOrg) {
+            if (setting.agentApiName.trim().length() > 255) {
+                throw new AuraHandledException('Agent Id can be at most 255 characters.');
+            }
+            if (setting.agentApiName.trim().equalsIgnoreCase(AgentLedgerSample.AGENT_ID)) {
+                throw new AuraHandledException('The Agent Id ' + AgentLedgerSample.AGENT_ID + ' is reserved for the sample run.');
+            }
+        }
     }
 
     /** A valid custom metadata record name for an agent: letters, digits, single underscores, at most 40. */

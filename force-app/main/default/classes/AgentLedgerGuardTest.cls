@@ -18,19 +18,11 @@ private class AgentLedgerGuardTest {
     }
 
     /**
-     * A user without the testing permission, whoever runs the tests: the
-     * running user may hold AgentLedger Tamper Testing.
+     * A user who can reach every ledger record, as an admin can, without the
+     * testing permission, whoever runs the tests.
      */
     private static User plainUser() {
-        User me = [SELECT ProfileId, LocaleSidKey, LanguageLocaleKey, EmailEncodingKey, TimeZoneSidKey FROM User WHERE Id = :UserInfo.getUserId()];
-        User u = new User(
-            ProfileId = me.ProfileId,
-            Username = 'agentledger.guard.' + Crypto.getRandomInteger() + DateTime.now().getTime() + '@example.com',
-            Email = 'agentledger.guard@example.com', LastName = 'Guard', Alias = 'alguard',
-            TimeZoneSidKey = me.TimeZoneSidKey, LocaleSidKey = me.LocaleSidKey,
-            LanguageLocaleKey = me.LanguageLocaleKey, EmailEncodingKey = me.EmailEncodingKey);
-        insert u;
-        return u;
+        return AgentLedgerTestUsers.ledgerAdmin('alguard');
     }
 
     private static Agent_Audit_Session__c load(Id sessionId) {
@@ -84,6 +76,32 @@ private class AgentLedgerGuardTest {
 
         System.assert(!AgentAuditRecorder.verifySession(sessionId).valid);
         System.assertEquals('Tampered', load(sessionId).Integrity__c);
+    }
+
+    @isTest
+    static void theTamperTestingPermissionAllowsEntryEditsOnly() {
+        Id sessionId = closedRun();
+        Agent_Audit_Record__c entry = [SELECT Id FROM Agent_Audit_Record__c WHERE Audit_Session__c = :sessionId AND Sequence_Number__c = 1];
+        Agent_Instructions_Snapshot__c snap = new Agent_Instructions_Snapshot__c(Instructions_Hash__c = 'h');
+        AgentLedgerGuard.beginLedgerWrite();
+        insert snap;
+        AgentLedgerGuard.endLedgerWrite();
+
+        System.runAs(AgentLedgerTestUsers.tamperTester('altamper')) {
+            System.assert(AgentLedgerGuard.manualEditsAllowed());
+            System.assert(Database.update(new Agent_Audit_Record__c(Id = entry.Id, Reasoning__c = 'rewritten'), false).isSuccess(),
+                'the permission allows editing an entry');
+            System.assert(!Database.delete(entry.Id, false).isSuccess(), 'but never deleting one');
+            System.assert(!Database.insert(new Agent_Audit_Record__c(Audit_Session__c = sessionId, Sequence_Number__c = 9,
+                Agent_Id__c = 'x', Action_Type__c = 'Decision', Action_Timestamp__c = DateTime.now(), Record_Hash__c = 'forged'), false).isSuccess(),
+                'or adding one');
+            System.assert(!Database.update(new Agent_Audit_Session__c(Id = sessionId, Integrity__c = 'Verified'), false).isSuccess(),
+                'or changing a run\'s protected fields');
+            System.assert(!Database.delete(sessionId, false).isSuccess(), 'or deleting a run');
+            System.assert(!Database.update(new Agent_Instructions_Snapshot__c(Id = snap.Id, Content__c = 'rewritten'), false).isSuccess(),
+                'or changing a snapshot');
+        }
+        System.assert(!AgentAuditRecorder.verifySession(sessionId).valid, 'and verification catches the edit');
     }
 
     @isTest

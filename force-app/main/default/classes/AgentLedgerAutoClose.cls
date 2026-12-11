@@ -61,8 +61,15 @@ public without sharing class AgentLedgerAutoClose implements Database.Batchable<
         return closed;
     }
 
-    /** Schedule the job to run at the top of every hour. Returns the job Id. */
+    /**
+     * Schedule the job to run at the top of every hour. Returns the job Id;
+     * when the job is already scheduled, returns that job instead of failing.
+     */
     public static Id scheduleHourly() {
+        List<CronTrigger> existing = [SELECT Id FROM CronTrigger WHERE CronJobDetail.Name = :JOB_NAME LIMIT 1];
+        if (!existing.isEmpty()) {
+            return existing[0].Id;
+        }
         return System.schedule(JOB_NAME, '0 0 * * * ?', new AgentLedgerScheduler());
     }
 

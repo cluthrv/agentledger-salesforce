@@ -145,10 +145,7 @@ export default class RecordAuditTrail extends LightningElement {
         this.buildView();
         try {
             const result = await exportRun({ runId });
-            const link = document.createElement('a');
-            link.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(result.json);
-            link.download = result.fileName;
-            link.click();
+            downloadJson(result.json, result.fileName);
             this.dispatchEvent(new ShowToastEvent({
                 title: 'Exported',
                 message: result.hiddenEntries > 0
@@ -247,6 +244,25 @@ export default class RecordAuditTrail extends LightningElement {
                 })
             };
         });
+    }
+}
+
+// Saves the export as a file. A Blob URL handles large runs; a data: link is the fallback.
+function downloadJson(json, fileName) {
+    const link = document.createElement('a');
+    link.download = fileName;
+    let objectUrl;
+    try {
+        objectUrl = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+        link.href = objectUrl;
+    } catch (e) {
+        link.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(json);
+    }
+    link.click();
+    if (objectUrl) {
+        // Give the browser time to start the download before releasing the file.
+        // eslint-disable-next-line @lwc/lwc/no-async-operation
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 10000);
     }
 }
 

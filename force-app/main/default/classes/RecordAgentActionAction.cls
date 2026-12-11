@@ -13,7 +13,7 @@
 public with sharing class RecordAgentActionAction {
 
     public class Request {
-        @InvocableVariable(label='Session Id' description='Optional. The run to record into, as returned by Start AgentLedger Session. When blank, the open run of this agent is used, or a new one is started.' required=false)
+        @InvocableVariable(label='Session Id' description='Optional. The run to record into, as returned by an earlier AgentLedger action. When blank or not an open run of this agent, the open run of this agent is used, or a new one is started.' required=false)
         public Id sessionId;
 
         @InvocableVariable(label='Related Record Id' description='Optional. The record this step is about, used to find or start the run when no Session Id is given.' required=false)
@@ -22,7 +22,7 @@ public with sharing class RecordAgentActionAction {
         @InvocableVariable(label='Policy Reference' description='Optional. The policy or rule this step applied, e.g. "Escalation Policy v3, rule 2".' required=false)
         public String policyReference;
 
-        @InvocableVariable(label='Agent Id' description='Identifier for the AI agent. Should match the agentId used to start the session.' required=true)
+        @InvocableVariable(label='Agent Id' description='The agent\'s identifier, the same in every AgentLedger action of this agent.' required=true)
         public String agentId;
 
         @InvocableVariable(label='Action Type' description='One of: Recommendation, Decision, Human_Response, Query, Validation, Calculation, Create, Update, Data_Change, Escalation, Tool_Call, Delete, Error.' required=true)
@@ -72,6 +72,7 @@ public with sharing class RecordAgentActionAction {
         for (Request req : requests) {
             Result res = new Result();
             try {
+                AgentLedgerRuns.refuseReserved(req.agentId);
                 if (String.isBlank(req.agentId)) {
                     res.success = false;
                     res.errorMessage = 'Agent Id is required.';

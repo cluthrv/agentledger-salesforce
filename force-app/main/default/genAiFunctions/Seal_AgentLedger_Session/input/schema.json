@@ -4,7 +4,7 @@
   "properties" : {
     "sessionId" : {
       "title" : "Session Id",
-      "description" : "Use the same Session Id from Start AgentLedger Session.",
+      "description" : "The Session Id returned by an earlier AgentLedger action in this run.",
       "lightning:type" : "lightning__recordIdType",
       "lightning:isPII" : false,
       "copilotAction:isUserInput" : false

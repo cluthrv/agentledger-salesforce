@@ -63,6 +63,7 @@ public with sharing class CreateRecordAgentLedgerAction {
         String requested;
         List<AgentAuditRecorder.EntryInput> sideEffects = new List<AgentAuditRecorder.EntryInput>();
         try {
+            AgentLedgerRuns.refuseReserved(req.agentId);
             if (String.isBlank(req.reasoning)) {
                 throw new AgentLedgerRecordSupport.RecordException('Reasoning is required.');
             }
