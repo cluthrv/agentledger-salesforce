@@ -317,6 +317,10 @@ public without sharing class AgentLedgerTimelineController {
         return t == null ? null : t.getDescribe().fields.getMap();
     }
 
+    /** Shown instead of a result whose fields cannot be checked one by one. */
+    @TestVisible
+    private static final String UNCHECKABLE = '(not shown: this result cannot be checked field by field)';
+
     /**
      * A flat JSON object of field values (a lookup's result) as "Field: value"
      * lines, leaving out fields the viewer cannot read. Anything else as stored.
@@ -326,17 +330,21 @@ public without sharing class AgentLedgerTimelineController {
         if (String.isBlank(stored) || !stored.trim().startsWith('{')) {
             return stored;
         }
+        if (fields == null) {
+            // Written by the agent about no particular object: no fields to check.
+            return stored;
+        }
         Map<String, Object> values;
         try {
             values = (Map<String, Object>) System.JSON.deserializeUntyped(stored);
         } catch (Exception ex) {
-            return stored;
+            return UNCHECKABLE;
         }
         List<String> lines = new List<String>();
         for (String key : values.keySet()) {
             Object value = values.get(key);
             if (value instanceof Map<String, Object> || value instanceof List<Object>) {
-                return stored;
+                return UNCHECKABLE;
             }
             if (!AgentLedgerAccess.canReadField(fields, key)) {
                 continue;

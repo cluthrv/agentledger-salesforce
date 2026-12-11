@@ -84,9 +84,18 @@ public with sharing class GetRecordAgentLedgerAction {
                     entry.reasoning = String.isNotBlank(req.reasoning) ? req.reasoning : 'Looked up the record.';
                     entry.targetRecordId = req.recordId;
                     entry.targetObject = d.getName();
-                    entry.inputContext = 'Fields: ' + String.join(fieldNames, ', ');
-                    entry.outputResult = System.JSON.serialize(
-                        AgentLedgerRecordSupport.loggableValues(settings, d.getName(), record, fieldNames));
+                    Boolean named = String.isNotBlank(req.fields);
+                    entry.inputContext = named
+                        ? 'Fields: ' + String.join(fieldNames, ', ')
+                        : 'Fields: all accessible (' + fieldNames.size() + '), values not stored';
+                    Map<String, Object> logged = AgentLedgerRecordSupport.loggableValues(settings, d.getName(), record, fieldNames);
+                    if (!named) {
+                        // A lookup of every field keeps only the names: values are stored only for fields the agent names.
+                        for (String f : logged.keySet()) {
+                            logged.put(f, AgentLedgerRecordSupport.NOT_STORED_UNNAMED);
+                        }
+                    }
+                    entry.outputResult = AgentLedgerRecordSupport.serializeValuesWithin(logged, AgentAuditRecorder.LONG_TEXT);
                     entry.summary = AgentLedgerRecordSupport.fit('Looked up ' + AgentLedgerRecordSupport.displayName(record, d), 255);
                     AgentAuditRecorder.recordEntry(runId, entry);
                     res.sessionId = runId;

@@ -112,12 +112,13 @@ export default class AgentLedgerSetup extends NavigationMixin(LightningElement) 
         }
         const modeLabel = (m) => (MODES.find((x) => x.value === m) || {}).label;
         const status = (s) => (!s ? 'Org default'
-            : s.enabled === false ? 'Detector off'
+            : s.enabled === false ? 'Turned off earlier: now recorded'
                 : (modeLabel(shownMode(s.mode)) || 'Org default'));
         const rows = [];
         this.data.agents.forEach((a) => {
             rows.push({
                 key: a.apiName, isSub: false, label: a.label, apiName: a.apiName, kind: a.kind,
+                isService: a.kind === 'Service agent',
                 agentId: a.setting ? a.setting.agentApiName : a.apiName, status: status(a.setting),
                 api: a.apiName, sub: '', rowClass: ''
             });
@@ -133,6 +134,10 @@ export default class AgentLedgerSetup extends NavigationMixin(LightningElement) 
 
     get hasAgents() {
         return this.data && this.data.agents.length > 0;
+    }
+
+    get hasServiceAgents() {
+        return this.data && this.data.agents.some((a) => a.kind === 'Service agent');
     }
 
     // ── Getting started ──
@@ -261,7 +266,8 @@ export default class AgentLedgerSetup extends NavigationMixin(LightningElement) 
             label: subagentId ? agent.label + ': subagent settings' : agent.label,
             agentApiName: s.agentApiName || agent.apiName,
             agentforceAgent: agent.apiName,
-            enabled: s.enabled !== false,
+            enabled: true,
+            wasTurnedOff: s.enabled === false,
             mode: shownMode(s.mode) || DEFAULT,
             onLogFailure: s.onLogFailure || DEFAULT,
             policyReference: s.policyReference || '',

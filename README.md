@@ -85,12 +85,12 @@ job.
 
 Requires Agentforce in the org.
 
-**Package.** Install the latest version, 0.1.0-24, from this link (for a
+**Package.** Install the latest version, 0.1.0-25, from this link (for a
 sandbox, use `test.salesforce.com` instead of `login.salesforce.com`), and choose
 **Install for Admins Only**:
 
 ```text
-https://login.salesforce.com/packaging/installPackage.apexp?p0=04tgK000000fH3JQAU
+https://login.salesforce.com/packaging/installPackage.apexp?p0=04tgK000000faPJQAY
 ```
 
 This is a beta version: Salesforce installs it in sandboxes, scratch orgs and
@@ -133,6 +133,16 @@ Then, in the org (the Setup page's **Getting started** checklist tracks these):
 the auto-close job are kept. Deploying from source instead, use
 `scripts/deploy.mjs`: Salesforce does not deploy Apex while a scheduled job is
 pending, and the script pauses and resumes the auto-close job for you.
+
+**Changes in 0.1.0-25 to check when upgrading:**
+
+- **AgentLedger can no longer be turned off for one agent.** The Agent Id comes
+  from the agent, so a per-agent switch could be used to skip the log. Agents
+  that were turned off are recorded again, and the Setup page marks them. Only
+  the org-wide switch turns AgentLedger off. To keep an agent out of the log,
+  do not give it the AgentLedger actions.
+- **A lookup that names no fields keeps only the field names,** not their
+  values. Name the fields in Get Record (AgentLedger) to keep their values.
 
 ## Documentation
 

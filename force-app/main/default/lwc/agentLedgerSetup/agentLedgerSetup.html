@@ -156,7 +156,7 @@
                                                 <strong>{a.label}</strong><div class="slds-text-color_weak">{a.apiName}</div>
                                             </template>
                                         </td>
-                                        <td>{a.kind}</td>
+                                        <td>{a.kind}<template lwc:if={a.isService}><div class="service-note slds-text-body_small">Not supported yet</div></template></td>
                                         <td>{a.agentId}</td>
                                         <td>{a.status}</td>
                                         <td><lightning-button label="Edit" data-api={a.api} data-sub={a.sub} onclick={handleEditAgent}></lightning-button></td>
@@ -167,6 +167,13 @@
                     </template>
                     <template lwc:else>
                         <p class="slds-text-color_weak">No Agentforce agents in this org yet.</p>
+                    </template>
+                    <template lwc:if={hasServiceAgents}>
+                        <p class="service-note slds-text-body_small slds-m-top_small">
+                            Customer-facing service agents are not supported yet. Such an agent runs every conversation
+                            as one Salesforce user, so two conversations about no particular record can share a run.
+                            Employee agents are supported.
+                        </p>
                     </template>
                     <p class="slds-text-body_small slds-text-color_weak slds-m-top_small">
                         An agent appears here once it has been saved as an agent version. In the new Agentforce Builder,
@@ -180,9 +187,13 @@
                                 <lightning-input label="Agent Id in actions" data-field="agentApiName" value={agentForm.agentApiName}
                                     onchange={handleAgentChange} disabled={readOnly} required
                                     field-level-help="The value passed as Agent Id to AgentLedger actions. For the agent, its API name is simplest. For a subagent, add the subagent's name, for example Sales_Service_Agent_Quote."></lightning-input>
-                                <lightning-input type="toggle" label="Change detector for this agent" data-field="enabled"
-                                    field-level-help="Off: the change detector ignores this agent. Steps it takes through AgentLedger actions are always recorded, so passing this Agent Id can never switch logging off."
-                                    checked={agentForm.enabled} onchange={handleAgentChange} disabled={readOnly}></lightning-input>
+                                <template lwc:if={agentForm.wasTurnedOff}>
+                                    <p class="turned-off-note slds-text-body_small slds-m-vertical_x-small">
+                                        This agent was turned off in an earlier version. AgentLedger can no longer be turned off
+                                        for one agent, because the Agent Id comes from the agent itself. Its steps are recorded again.
+                                        To keep an agent out of the log, do not give it the AgentLedger actions. Save to clear this note.
+                                    </p>
+                                </template>
                                 <lightning-combobox label="Mode" data-field="mode" value={agentForm.mode} options={agentModeOptions}
                                     onchange={handleAgentChange} disabled={readOnly}></lightning-combobox>
                                 <lightning-combobox label="If a change cannot be logged" data-field="onLogFailure"
