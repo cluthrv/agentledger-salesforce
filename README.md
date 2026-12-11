@@ -85,12 +85,12 @@ job.
 
 Requires Agentforce in the org.
 
-**Package.** Install the latest version, 0.1.0-27, from this link (for a
+**Package.** Install the latest version, 0.1.0-28, from this link (for a
 sandbox, use `test.salesforce.com` instead of `login.salesforce.com`), and choose
 **Install for Admins Only**:
 
 ```text
-https://login.salesforce.com/packaging/installPackage.apexp?p0=04tgK000000fcR7QAI
+https://login.salesforce.com/packaging/installPackage.apexp?p0=04tgK000000fefpQAA
 ```
 
 This is a beta version: Salesforce installs it in sandboxes, scratch orgs and
@@ -134,8 +134,12 @@ the auto-close job are kept. Deploying from source instead, use
 `scripts/deploy.mjs`: Salesforce does not deploy Apex while a scheduled job is
 pending, and the script pauses and resumes the auto-close job for you.
 
-**Changes in 0.1.0-27 to check when upgrading:**
+**Changes in 0.1.0-27 and 0.1.0-28 to check when upgrading:**
 
+- **Fields can be named by label** in Get, Update and Create Record
+  (AgentLedger), for example "Stage" or "Close Date" as well as `StageName`.
+  After upgrading, create a new version of each agent and activate it, so the
+  agent sees the updated action descriptions.
 - **Copy the agent instructions again** (Setup page → **Edit** → **Copy
   instructions**): they now ask the agent to name the fields it needs in Get
   Record (AgentLedger), so their values are kept.
