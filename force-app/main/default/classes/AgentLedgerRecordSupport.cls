@@ -270,7 +270,38 @@ public with sharing class AgentLedgerRecordSupport {
         }
     }
 
-    /** A field value as text for the log. */
+    /**
+     * A field value as text for the log, using the field's type: a date as
+     * yyyy-MM-dd (Apex reports a Date as instanceof DateTime, so the value
+     * alone is not enough), and a number rounded to the field's scale.
+     */
+    public static String format(Object value, Schema.DescribeFieldResult d) {
+        if (value == null || d == null) {
+            return format(value);
+        }
+        try {
+            Schema.DisplayType t = d.getType();
+            if (t == Schema.DisplayType.DATE) {
+                Date day = (Date) value;
+                return String.valueOf(day.year()) + '-' + String.valueOf(day.month()).leftPad(2, '0')
+                    + '-' + String.valueOf(day.day()).leftPad(2, '0');
+            }
+            if (t == Schema.DisplayType.CURRENCY || t == Schema.DisplayType.DOUBLE || t == Schema.DisplayType.PERCENT
+                    || t == Schema.DisplayType.INTEGER || t == Schema.DisplayType.LONG) {
+                Decimal n = Decimal.valueOf(String.valueOf(value));
+                Integer scale = d.getScale();
+                if (scale != null && scale >= 0) {
+                    n = n.setScale(scale, System.RoundingMode.HALF_UP);
+                }
+                return n.stripTrailingZeros().toPlainString();
+            }
+        } catch (Exception e) {
+            // Not the type the describe says (e.g. a history value): fall back below.
+        }
+        return format(value);
+    }
+
+    /** A field value as text for the log, when the field is not known. */
     public static String format(Object value) {
         if (value == null) {
             return null;
@@ -361,8 +392,8 @@ public with sharing class AgentLedgerRecordSupport {
         c.field = d.getName();
         c.label = d.getLabel();
         Boolean store = mayStoreValue(settings, objectName, d.getName());
-        c.before = store ? format(before) : NOT_STORED;
-        c.after = store ? format(after) : NOT_STORED;
+        c.before = store ? format(before, d) : NOT_STORED;
+        c.after = store ? format(after, d) : NOT_STORED;
         return c;
     }
 
@@ -370,6 +401,7 @@ public with sharing class AgentLedgerRecordSupport {
     public static Map<String, Object> loggableValues(AgentLedgerSettings.Resolved settings, String objectName,
                                                      SObject record, List<String> fields) {
         Map<String, Object> out = new Map<String, Object>();
+        Map<String, Schema.SObjectField> fieldMap = record.getSObjectType().getDescribe().fields.getMap();
         for (String f : fields) {
             Object v;
             try {
@@ -377,7 +409,9 @@ public with sharing class AgentLedgerRecordSupport {
             } catch (SObjectException e) {
                 continue;
             }
-            out.put(f, mayStoreValue(settings, objectName, f) ? format(v) : NOT_STORED);
+            Schema.SObjectField field = fieldMap.get(f.toLowerCase());
+            out.put(f, mayStoreValue(settings, objectName, f)
+                ? format(v, field == null ? null : field.getDescribe()) : NOT_STORED);
         }
         return out;
     }

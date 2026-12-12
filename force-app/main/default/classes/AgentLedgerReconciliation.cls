@@ -177,8 +177,9 @@ public without sharing class AgentLedgerReconciliation {
                 Schema.SObjectField f = fields == null ? null : fields.get(h.field.toLowerCase());
                 m.fieldLabel = f == null ? h.field : f.getDescribe().getLabel();
                 Boolean readable = AgentLedgerAccess.canReadField(fields, h.field);
-                m.before = readable ? AgentLedgerRecordSupport.format(h.oldValue) : '[hidden]';
-                m.after = readable ? AgentLedgerRecordSupport.format(h.newValue) : '[hidden]';
+                Schema.DescribeFieldResult fd = f == null ? null : f.getDescribe();
+                m.before = readable ? AgentLedgerRecordSupport.format(h.oldValue, fd) : '[hidden]';
+                m.after = readable ? AgentLedgerRecordSupport.format(h.newValue, fd) : '[hidden]';
                 m.changedAt = h.createdDate;
                 result.missing.add(m);
             }

@@ -145,6 +145,32 @@ private class AgentLedgerRecordedActionsTest {
     }
 
     @isTest
+    static void datesAndNumbersAreLoggedAsTheFieldShowsThem() {
+        Schema.DescribeFieldResult closeDate = Opportunity.CloseDate.getDescribe();
+        Schema.DescribeFieldResult expected = Opportunity.ExpectedRevenue.getDescribe();
+        System.assertEquals('2027-01-08', AgentLedgerRecordSupport.format(Date.newInstance(2027, 1, 8), closeDate));
+        System.assertEquals('1111.1', AgentLedgerRecordSupport.format(Double.valueOf('1111.1000000000001'), expected));
+        System.assertEquals('20000', AgentLedgerRecordSupport.format(Decimal.valueOf('20000.00'), Opportunity.Amount.getDescribe()));
+        System.assertEquals('not a date', AgentLedgerRecordSupport.format('not a date', closeDate), 'an unexpected value falls back to text');
+        System.assertEquals(null, AgentLedgerRecordSupport.format(null, closeDate));
+
+        settings('Activity_Log', null);
+        Opportunity o = new Opportunity(Name = 'Format test', StageName = 'Prospecting', CloseDate = Date.newInstance(2027, 1, 1),
+                                        Amount = 11111, NextStep = 'Demo');
+        insert o;
+        UpdateRecordAgentLedgerAction.Result res = updateCase(o.Id, '{"Close Date": "2026-12-14", "Stage": "Needs Analysis"}', AGENT, null);
+        System.assert(res.success, res.errorMessage);
+        Agent_Audit_Record__c e = [SELECT Summary__c, Field_Changes__c FROM Agent_Audit_Record__c
+                                   WHERE Audit_Session__c = :res.sessionId AND Action_Type__c = 'Data_Change' LIMIT 1];
+        System.assert(e.Summary__c.contains('Close Date: 2027-01-01 → 2026-12-14'), e.Summary__c);
+        System.assert(!e.Field_Changes__c.contains('T00:00:00'), e.Field_Changes__c);
+        System.assert(!e.Field_Changes__c.contains('00000'), 'no floating-point noise: ' + e.Field_Changes__c);
+
+        GetRecordAgentLedgerAction.Result got = getFields(o.Id, 'Close Date, Amount');
+        System.assert(got.recordJson.contains('"CloseDate":"2026-12-14"'), got.recordJson);
+    }
+
+    @isTest
     static void invalidRequestsChangeNothingAndAreLoggedAsErrors() {
         settings('Activity_Log', null);
         Case c = newCase();

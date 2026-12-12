@@ -87,8 +87,10 @@ public with sharing class GetRecordAgentLedgerAction {
                 SObject record = AgentLedgerRecordSupport.readRecord(recordId, toRead);
 
                 Map<String, Object> values = new Map<String, Object>();
+                Map<String, Schema.SObjectField> fieldMap = d.fields.getMap();
                 for (String f : fieldNames) {
-                    values.put(f, AgentLedgerRecordSupport.format(record.get(f)));
+                    Schema.SObjectField field = fieldMap.get(f.toLowerCase());
+                    values.put(f, AgentLedgerRecordSupport.format(record.get(f), field == null ? null : field.getDescribe()));
                 }
                 res.recordJson = System.JSON.serialize(values);
                 res.success = true;
