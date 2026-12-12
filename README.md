@@ -13,6 +13,11 @@ For teams that need more than visibility, AgentLedger can also make that log
 anyone can verify later that nothing was changed, including outside Salesforce
 with the open-source verifiers.
 
+<p>
+  <img src="docs/images/timeline-opportunity.png" alt="Agent Activity on an Opportunity: the agent's lookup, four validations, the stage change with the fields set automatically, and its decision" width="49%">
+  <img src="docs/images/verified-quote-run.png" alt="A tamper-evident run on a Quote, marked Verified, with Verify, Check history and Export" width="49%">
+</p>
+
 Open source (MIT), native to Salesforce, no external services.
 
 ## What you get
@@ -83,7 +88,8 @@ job.
 
 ## Install
 
-Requires Agentforce in the org.
+Requires Agentforce in the org. No org to try it in? Sign up for a free
+[Developer Edition with Agentforce](https://www.salesforce.com/form/developer-signup/?d=pb).
 
 **Package.** Install the latest version, 0.1.0-30, from this link (for a
 sandbox, use `test.salesforce.com` instead of `login.salesforce.com`), and choose
@@ -133,62 +139,14 @@ the auto-close job are kept. Deploying from source instead, use
 `scripts/deploy.mjs`: Salesforce does not deploy Apex while a scheduled job is
 pending, and the script pauses and resumes the auto-close job for you.
 
-**Changes in 0.1.0-31 to check when upgrading:**
-
-- **Only the AgentLedger Tamper Testing permission set allows editing entries.**
-  Installing "for Admins Only" gives the System Administrator profile the
-  permission inside it; earlier versions let every admin edit entries through
-  that grant. AgentLedger now ignores it and requires the permission set, which
-  the Setup page counts.
-- **Page layouts ship with the package** for Agent Runs, Agent Run Entries and
-  Agent Instructions Snapshots, with every field read-only. A new install gets
-  them. An upgrade keeps the layouts the org already has. To add the fields,
-  edit each layout (Setup → Object Manager → the object → Page Layouts), or,
-  from a clone of this repo, deploy the new ones: `sf project deploy start -o
-  <org> --source-dir force-app/main/default/layouts`. **view instructions** on a run now opens
-  the instructions in a dialog, grouped by subagent, whatever the layout.
-- **Update and Create Record (AgentLedger) refuse picklist values the field
-  does not offer** (for example Stage "Banana"), and list the valid ones.
-  Values can be given by API value or label.
-- **Check history names logged fields that are not tracked** ("Not tracked, so
-  not checked: Stage").
-- Users without an AgentLedger permission set see a plain message on record
-  pages, and the Agent Activity tab says which runs it lists for non-admins.
-
-**Changes in 0.1.0-27 to 0.1.0-30 to check when upgrading:**
-
-- **Record Agent Action has a clearer description** for agents (it is for the
-  agent's own log, not a task for users). Agents built on an earlier version
-  keep the old text until you remove the action from each subagent and add it
-  back. Salesforce may still list it among the panel's suggested prompts.
-- **Dates and numbers read as the field shows them** in new log entries
-  (2026-12-14, not 2026-12-14T00:00:00.000Z; 2222.2, not 2222.2000000000003).
-  Earlier entries keep their stored text and still verify.
-- **Fields can be named by label** in Get, Update and Create Record
-  (AgentLedger), for example "Stage" or "Close Date" as well as `StageName`.
-  After upgrading, create a new version of each agent and activate it, so the
-  agent sees the updated action descriptions.
-- **Copy the agent instructions again** (Setup page → **Edit** → **Copy
-  instructions**): they now ask the agent to name the fields it needs in Get
-  Record (AgentLedger), so their values are kept.
-- **The Setup page says whether a save applied,** and shows Salesforce's reason
-  when it did not.
-- **A step given a Session Id that is not an open run of the same agent,
-  started by the same user,** is recorded in that agent's open run (or a new
-  one), with a note naming the Session Id it was given.
-
-**Changes in 0.1.0-25 to check when upgrading:**
-
-- **AgentLedger can no longer be turned off for one agent.** The Agent Id comes
-  from the agent, so a per-agent switch could be used to skip the log. Agents
-  that were turned off are recorded again, and the Setup page marks them. Only
-  the org-wide switch turns AgentLedger off. To keep an agent out of the log,
-  do not give it the AgentLedger actions.
-- **A lookup that names no fields keeps only the field names,** not their
-  values. Name the fields in Get Record (AgentLedger) to keep their values.
+What changed in each version, and what to check after upgrading:
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Documentation
 
+- [CHANGELOG.md](CHANGELOG.md): what changed in each version and what to check
+  after upgrading.
+- [SECURITY.md](SECURITY.md): how to report a vulnerability.
 - [GUIDE.md](GUIDE.md): connecting an agent, the data model, hashing,
   permissions, settings, testing.
 - [DESIGN.md](DESIGN.md): design decisions, what was tested on the platform, and
