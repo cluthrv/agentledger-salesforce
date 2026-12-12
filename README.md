@@ -27,7 +27,7 @@ Open source (MIT), native to Salesforce, no external services.
 | **Activity timeline** | A component for any record page: each agent run, its steps in plain language, field changes with before and after values, and whether each step was recorded automatically or reported by the agent. |
 | **Recorded actions** | Get, Update and Create Record (AgentLedger): drop-in replacements for the standard record actions. The change and its log entry are written together, so a change made through them is always logged. Fields the change sets as a knock-on effect (a stage's default Probability, a flow or trigger) are logged too, marked as set automatically, and so are changes that automation makes to other watched records in the same transaction. |
 | **What the agent acted under** | Every run records the agent version, a fingerprint of its instructions (the full text is kept once per version) and the policy it acted under. For agents built in the new Agentforce Builder, the captured instructions are the agent-level instructions and subagent descriptions; subagent reasoning instructions are read in that agent version in Builder. |
-| **Modes** | Activity Log (default) or Tamper-Evident, set for the org and per agent. External anchoring is coming next. |
+| **Modes** | Activity Log (default) or Tamper-Evident, set for the org and per agent. External anchoring is planned. |
 | **Change detector** | Triggers on Account, Contact, Lead, Opportunity and Case log changes an agent makes without an AgentLedger action, such as through the standard Update Record action. They are marked "Detected: not logged by the agent". |
 | **Check history** | Compares a run with the field changes Salesforce recorded in Field History during it, and lists any the log does not have. |
 | **Export and verify anywhere** | Export downloads a run as JSON. Anyone can verify it outside Salesforce with `npx @vluthra/agent-ledger verify` or `python -m agentledger verify`. |
@@ -69,8 +69,8 @@ job.
   lists tracked changes the log does not have.
 - **Inside one org, a determined administrator** can deactivate triggers and
   rewrite records and fingerprints together. A copy exported earlier and kept
-  outside the org shows such a rewrite; external anchoring (coming next) shows it
-  without a copy.
+  outside the org shows such a rewrite; external anchoring (planned) would show
+  it without a copy.
 - **The change detector relies on how Salesforce marks an agent's requests.**
   If Salesforce changes that, it can miss changes; Check history is the
   completeness check. Objects other than the five above need their own trigger.
@@ -85,6 +85,36 @@ job.
 - **Retention and erasure.** Entries are append-only and are never deleted, so
   do not log values that may have to be erased later: use **Never store values
   of these fields**, or turn off **Store field values in the log**.
+
+**Limits:**
+
+- **About 45 entries per Apex transaction** (each costs 2 SOQL queries).
+  Agents call one action per transaction, so this matters only for code that
+  logs many steps at once.
+- **Bulk changes** caught by the change detector: the first 20 records are
+  logged one by one, the rest together in one entry.
+- **The change detector covers Account, Contact, Lead, Opportunity and Case.**
+  Other objects, custom ones included, need a one-line trigger
+  ([GUIDE.md](GUIDE.md#changes-made-outside-agentledger)).
+- **Asynchronous automation** (scheduled paths, queueable, batch or future
+  jobs) runs in a later transaction, so changes it makes are not attributed to
+  the run.
+- **Agents built in the new Agentforce Builder:** Apex cannot read the
+  subagents' reasoning instructions, so their instructions snapshot holds the
+  agent-level instructions and subagent descriptions only; the agent version on
+  the run identifies the full version in Builder.
+
+## How this relates to Agentforce's own observability
+
+Salesforce's own agent tracing and analytics show in depth what agents did,
+for debugging and monitoring, and keep that data inside Salesforce.
+
+AgentLedger is narrower: a log on each record of what the agent read, decided
+and changed, with before and after values, that record owners can read,
+optionally tamper-evident, and that can be exported and checked by a third
+party outside Salesforce with the open-source verifiers.
+
+They complement each other: use both.
 
 ## Install
 

@@ -1,197 +1,206 @@
 # AgentLedger for Agentforce: Design
 
-Status: **draft for review** (2026-11-08). Nothing here is built yet. Sections
-marked **Spike** depend on platform behavior we will confirm by test before
-building on it.
+**Status as of 0.1.0-33 (December 2026).** This started as the design written
+before building (2026-11-08). Each section is now tagged:
 
-## 1. What we are building
+- **[Built]**: in the package today, covered by Apex tests and the hardening
+  suite.
+- **[Planned]**: designed, not built. All planned items are collected in
+  [section 15](#15-planned-not-built), so nothing here should be read as a
+  feature the package has.
+
+Built today: Activity Log and Tamper-Evident modes; the run, entry and
+instructions snapshot objects; the five AgentLedger actions; the change
+detector on Account, Contact, Lead, Opportunity and Case; Check history;
+auto-close; hash v2 with Verify and Export (checked by the open-source npm and
+Python verifiers); in-org protection; the Setup page, record timeline and Agent
+Activity page; four permission sets.
+
+Not built: external anchoring, a verification log, an Agent Script template,
+salted commitments, single-entry proofs, and a retention or erasure job.
+
+## 1. What it is [Built]
 
 **An activity log for every Agentforce run, shown on the records the agent
 touched, with tamper evidence available for the orgs that need it.**
 
 A record owner opens an Opportunity three weeks after an agent worked on it and
 sees, in plain language: what the agent looked at, what it recommended, what it
-decided and why, and exactly which fields it changed, from what to what. A
-compliance team can additionally prove that this log has not been altered since
-the run, including to an auditor outside Salesforce.
+decided and why, and exactly which fields it changed, from what to what. In
+Tamper-Evident mode, anyone can check later that the log has not been altered
+since the run, including outside Salesforce with an exported copy.
 
 ### Principles
 
-1. **Visibility first.** The default experience is a readable log. Hashes,
-   seals and verification appear only when an org or agent turns them on.
+1. **Visibility first.** The default experience is a readable log. Hashes and
+   verification appear only when an org or agent turns them on.
 2. **Capture must not depend on the model remembering.** Data changes are
    recorded by code. The model is asked only for what only it knows: its
    recommendation and its reasoning.
-3. **Any agent, any object, no code.** Configuration, not development.
+3. **Any agent, any object, no code.** Configuration, not development (other
+   objects need a one-line trigger for the change detector).
 4. **Cheap to run.** No extra billable agent action for anything code can
    record on its own.
 5. **Honest claims.** The UI and docs state how each entry was captured and
    what verification does and does not prove.
 
-## 2. Users and what they need
+## 2. Users and what they need [Built]
 
 | Who | Needs | Where |
 | --- | --- | --- |
 | Record owner, manager | What did the agent do on this record, and why | Record page timeline |
 | Admin | Install, configure per org and per agent, see health | AgentLedger Setup page |
-| Compliance, risk, audit | Proof the log is unaltered; evidence to hand over | Verify and Export on the run; Agent Activity page |
-| Developer | Add AgentLedger to an agent with minimal change | Recorded actions, Agent Script template |
+| Compliance, risk, audit | Evidence the log is unaltered, to hand over | Verify and Export on the run; Agent Activity page |
+| Developer | Add AgentLedger to an agent with minimal change | The AgentLedger actions and the instructions the Setup page gives |
 
-## 3. Modes
+## 3. Modes [Built: two of three]
 
 Set at org level, overridable per agent. The mode is stamped on each run when it
 starts, so changing settings later never changes how an existing run is shown or
 checked.
 
-| Mode | User sees | Under the hood |
-| --- | --- | --- |
-| **Activity Log** (default) | Readable timeline | Entries hashed and chained, root computed at close. Nothing about it is shown. |
-| **Tamper-Evident** | Timeline plus integrity badge, Verify, Export Evidence, verification history | Same hashing; edits and deletes of closed runs blocked; verification on view |
-| **Tamper-Evident + Anchored** | All of the above plus "Anchored at (time) by (authority)" | The run's root is timestamped by an RFC 3161 authority (or a custom endpoint) after close |
+| Mode | User sees | Under the hood | Status |
+| --- | --- | --- | --- |
+| **Activity Log** (default) | Readable timeline | Entries hashed and chained, root computed at close. Nothing about it is shown. | Built |
+| **Tamper-Evident** | Timeline plus integrity badge, Verify, Export | Same hashing; Verify on demand; a change that cannot be logged is rolled back (by default) | Built |
+| **Tamper-Evident + Anchored** | Also "Anchored at (time) by (authority)" | The run's root timestamped by an outside authority after close | Planned (section 15). An Anchored setting saved earlier records Tamper-Evident runs. |
 
-Hashing in every mode means an org that upgrades from Activity Log keeps its
-history protected from the start.
+Hashing in every mode means an org that switches from Activity Log keeps its
+history hashed from the start.
 
-## 4. Data model
+## 4. Data model [Built]
 
-Existing API names stay (renaming custom objects breaks upgrades); labels change
-to what users understand.
+Existing API names stay (renaming custom objects breaks upgrades); labels say
+what users understand.
 
-### 4.1 Agent Run (`Agent_Audit_Session__c`)
+### 4.1 Agent Run (`Agent_Audit_Session__c`) [Built]
 
-One per agent conversation or run.
+One per agent conversation or task.
 
-| Field | Status | Purpose |
-| --- | --- | --- |
-| `Session_Id__c` | existing | UUID, used in hashes and exports |
-| `Agent_Id__c` | existing | Agent API name; the key for per-agent settings |
-| `Related_Record_Id__c` | existing, **indexed** | Primary record, always stored as 18 characters |
-| `Related_Object__c` | new | sObject type of the related record |
-| `Status__c` | existing, **values change** | Lifecycle only: Active, Closed, Incomplete (auto-closed). Legacy Sealed, Verified, Tampered read as Closed. |
-| `Mode__c` | new | Mode stamped at start |
-| `Hash_Version__c` | new | v1 (legacy) or v2 |
-| `Started_By__c` | new | User lookup |
-| `Turn_Count__c` | new | Conversation turns seen |
-| `Record_Count__c`, `Merkle_Root__c`, `Start_Time__c`, `End_Time__c` | existing | Root shown as "Verification Fingerprint" in tamper modes |
-| `Integrity__c`, `Last_Verified_At__c` | new | Not Checked, Verified, Tampered: result of the latest check, always shown with its time |
-| `Anchor_Status__c`, `Anchor_Provider__c`, `Anchor_Time__c`, `Anchor_Token__c`, `Anchor_Error__c` | new | RFC 3161 token (base64) or custom receipt |
+| Field | Purpose |
+| --- | --- |
+| `Session_Id__c` | UUID, used in hashes and exports |
+| `Agent_Id__c` | Agent API name; the key for per-agent settings |
+| `Related_Record_Id__c` (indexed), `Related_Object__c` | Primary record, always stored as 18 characters, and its object |
+| `Status__c` | Lifecycle only: Active, Closed, Incomplete (auto-closed). Legacy Sealed, Verified, Tampered read as Closed. |
+| `Mode__c`, `Hash_Version__c` | Mode stamped at start; v1 (legacy) or v2 |
+| `Started_By__c`, `Turn_Count__c`, `Initiator__c`, `Platform__c` | Who started it, turns seen, labels |
+| `Record_Count__c`, `Merkle_Root__c`, `Start_Time__c`, `End_Time__c`, `Last_Activity__c` | Root shown as the run's fingerprint |
+| `Integrity__c`, `Last_Verified_At__c` | Not Checked, Verified, Tampered: the result of the latest check, shown with its time |
+| `Agent_Version__c`, `Instructions_Hash__c`, `Policy_Reference__c`, `Policy_Hash__c` | What the agent acted under (4.3) |
 
-### 4.2 Agent Run Entry (`Agent_Audit_Record__c`)
+### 4.2 Agent Run Entry (`Agent_Audit_Record__c`) [Built]
 
 One per step.
 
-| Field | Status | Purpose |
-| --- | --- | --- |
-| `Entry_Id__c` | new | UUID generated before insert, used in the hash |
-| `Action_Type__c` | existing, **values added** | Adds Recommendation, Data Change, Human Response, Error; existing values kept. Shown as friendly labels. |
-| `Summary__c` | new | One-line headline for the timeline |
-| `Reasoning__c`, `Input_Context__c`, `Output_Result__c` | existing | Why, what was considered, what was produced |
-| `Target_Record_Id__c`, `Target_Object__c` | new, **indexed** | The record this step read or changed (may differ from the run's related record) |
-| `Field_Changes__c` | new | JSON list of field, before, after |
-| `Capture_Method__c` | new | Recorded Action, Agent Script, Change Detector, Reported by Agent. Shown on each entry. |
-| `Timestamp_Text__c` | new | The exact ISO 8601 UTC string with milliseconds that is hashed (fixes the time zone and precision bugs) |
-| `Turn_Number__c` | new | Which conversation turn |
-| `Sequence_Number__c`, `Record_Hash__c`, `Previous_Hash__c`, `Agent_Id__c`, `Action_Timestamp__c` | existing | |
+| Field | Purpose |
+| --- | --- |
+| `Entry_Id__c` | UUID generated before insert, used in the hash |
+| `Action_Type__c` | Recommendation, Decision, Human Response, Query, Validation, Calculation, Create, Update, Data Change, Escalation, Tool Call, Delete, Error |
+| `Summary__c` | One-line headline for the timeline |
+| `Reasoning__c`, `Input_Context__c`, `Output_Result__c` | Why, what was considered, what was produced |
+| `Target_Record_Id__c`, `Target_Object__c` (indexed) | The record this step read or changed (may differ from the run's related record) |
+| `Field_Changes__c` | JSON list of field, before, after, and whether it was set automatically |
+| `Capture_Method__c` | Recorded Action, Change Detector, Reported by Agent (Agent Script is reserved for the planned template). Shown on each entry. |
+| `Timestamp_Text__c` | The exact ISO 8601 UTC string with milliseconds that is hashed |
+| `Turn_Number__c`, `Sequence_Number__c`, `Record_Hash__c`, `Previous_Hash__c`, `Agent_Id__c`, `Action_Timestamp__c` | |
+| `Agent_Version__c`, `Instructions_Hash__c`, `Policy_Reference__c`, `Policy_Hash__c` | Copied from the run, and covered by the entry hash |
 
 A run that touches several records appears on each of them: the timeline shows
 runs related to the record plus runs with entries targeting it.
 
-### 4.3 What the agent acted under (added after the CACM review)
+### 4.3 What the agent acted under [Built]
 
-Reviewers asked how an investigator, months later, can tell which policy was in
-force when the agent acted. Runs and entries therefore carry, captured by code
-when the run starts:
+Added after the CACM review: so an investigator, months later, can tell which
+policy was in force when the agent acted. Captured by code when the run starts:
 
 | Field | Source |
 | --- | --- |
 | `Agent_Version__c` | The Agentforce agent and its active version (`GenAiPlannerDefinition`, `BotVersion`) |
 | `Instructions_Hash__c` | SHA-256 (tag `agentledger/agent-instructions/v1`) of every subagent's label, description, scope and instructions, found through `GenAiPlannerFunctionDef` |
-| `Policy_Reference__c` | The agent's AgentLedger Setting, or passed by the agent (Start, Record Agent Action) |
-| `Policy_Hash__c` | SHA-256 (tag `agentledger/policy/v1`) of the policy text in the agent's setting |
+| `Policy_Reference__c` | The agent's AgentLedger Setting, or passed by the agent |
+| `Policy_Hash__c` | SHA-256 (tag `agentledger/policy/v1`) of the policy text in the agent's setting. Only the fingerprint is stored on runs, not the text. |
 
 Entry hashes cover these fields, so a step cannot later be made to cite a
 different policy. The instruction text is kept once per distinct hash in
 `Agent_Instructions_Snapshot__c` (created only by AgentLedger, never changed),
-so the investigator can read exactly what was in force. Capture never blocks a
+and **view instructions** on a run shows it. For agents built in the new
+Agentforce Builder, the subagents' reasoning instructions live in the agent's
+script, which Apex cannot read, so their snapshot holds the agent-level
+instructions and subagent descriptions and says so. Capture never blocks a
 run: if the agent definition cannot be read, the fields stay blank.
-
-### 4.4 Verification Log (`Agent_Run_Verification__c`, new)
-
-Child of a run, tamper modes only: who verified, when, result, failing checks.
-This answers "was it ever found tampered", which the current-state check alone
-cannot.
 
 ## 5. Capture: how nothing is skipped
 
-| Layer | What it captures | Guarantee | Works with |
+| Layer | What it captures | Guarantee | Status |
 | --- | --- | --- | --- |
-| **1. Recorded actions** | Lookups, creates, updates, with before and after values | The work and its log entry commit in the same transaction. If the entry cannot be written, the change rolls back (configurable). | Every agent |
-| **2. Agent Script template** | Run start (`before_reasoning`), an entry after every action (`run` chaining), turn close (`after_reasoning`) | Executed by code on every request, not chosen by the model | Agents built with Agent Script |
-| **3. Change detector** | Any change to watched objects made in an agent run without a matching entry | Backstop: flags "unrecorded change" entries | See Spike S1 |
-| **4. Reported by agent** | Recommendations, decisions, reasoning | Best effort, prompt-driven; labeled as such | Every agent |
+| **1. Recorded actions** | Lookups, creates, updates, with before and after values | The change and its log entry commit in the same transaction. If the entry cannot be written, the change rolls back (configurable). | Built |
+| **2. Agent Script template** | Run start, an entry after every action, turn close | Executed by code on every request, not chosen by the model | Planned (section 15) |
+| **3. Change detector** | A change to a watched object made by an agent without an AgentLedger action | Backstop: logged as "Detected: not logged by the agent" | Built |
+| **4. Reported by agent** | Recommendations, decisions, validations, reasoning | Best effort, prompt-driven; labeled as such | Built |
 
-### 5.1 Recorded actions (layer 1)
+### 5.1 Recorded actions (layer 1) [Built]
 
-Generic, object-agnostic replacements for the standard record actions, built on
-the org-only `Audited*` prototype:
+Generic, object-agnostic replacements for the standard record actions:
 
 - **Get Record (AgentLedger)**: reads fields, logs a Lookup entry.
-- **Update Record (AgentLedger)**: takes a record Id and field values, applies
-  them with field-level security enforced, logs a Data Change entry with before
-  and after values.
+- **Update Record (AgentLedger)**: takes a record Id and field values (API
+  names or labels), checks picklist values, applies them with field-level
+  security enforced, and logs a Data Change entry with before and after values,
+  including fields set as a knock-on effect and changes automation makes to
+  other watched records in the same transaction.
 - **Create Record (AgentLedger)**: creates a record, logs it.
-- **Record Decision / Record Recommendation**: the model-reported entries,
-  shaped for those two types.
+- **Record Agent Action**: the model-reported entries (decision,
+  recommendation, validation, escalation and others).
+- **Seal AgentLedger Session**: closes the run.
 
 **Runs are implicit.** Any AgentLedger action finds the caller's open run (same
-user, same agent, recent activity) or starts one. Agents no longer have to call
-Start, and forgetting to close a run is handled by auto-close (5.4). The explicit
-Start, Record and Seal actions remain for existing agents.
+user, same agent) or starts one. Forgetting to close a run is handled by
+auto-close (5.5).
 
-### 5.2 Agent Script template (layer 2)
+### 5.2 Agent Script template (layer 2) [Planned]
 
-A ready-to-copy `.agent` snippet and docs: `before_reasoning` ensures a run is
-open; each business action carries `run @actions.agentledger_log` with its
-outputs; `after_reasoning` closes the turn.
+See section 15.
 
-### 5.3 Change detector (layer 3)
+### 5.3 Change detector (layer 3) [Built]
 
 A trigger handler on watched objects. Triggers are compiled per object, so the
-package ships handlers for common standard objects (Account, Contact, Lead,
-Opportunity, Case) and the docs give a one-line trigger for any other object.
+package ships them for Account, Contact, Lead, Opportunity and Case, and the
+docs give a one-line trigger for any other object.
 
-Built (November 2026): `AgentLedgerChangeDetector` and triggers for the five
-objects. It acts only on `INVOCABLE_ACTION` requests that are not a recorded
-action (`AgentLedgerGuard.beginRecordedChange`). Checked in a live org: the
-agent's escalation through AgentLedger produced no duplicate; a Flow called
-through the Actions API was not flagged. The first live test of a Flow action
-run by the agent found it was missed (it runs as `SYNCHRONOUS`); after adding
-the `support/functions` request check, it was logged, and a person's API edit
-right after it was not.
+`AgentLedgerChangeDetector` acts only on `INVOCABLE_ACTION` requests that are
+not a recorded action (`AgentLedgerGuard.beginRecordedChange`), and on the agent
+runtime's `support/functions` requests. Checked in a live org: the agent's
+escalation through AgentLedger produced no duplicate; a Flow called through the
+Actions API was not flagged. The first live test of a Flow action run by the
+agent found it was missed (it runs as `SYNCHRONOUS`); after adding the
+`support/functions` request check, it was logged, and a person's API edit right
+after it was not. Changes made later by asynchronous automation (scheduled
+paths, queueable, batch or future jobs) run in another transaction and are not
+attributed to the run.
 
-### 5.4 Reconciliation with independent histories (added after the CACM review)
+### 5.4 Reconciliation with independent histories [Built]
 
-Cryptographic checks cannot find steps that were never recorded. As a check on
-completeness that does not rely on the agent, a reconciliation report compares
-Data Change entries with Salesforce's own history (Field History Tracking or
-Shield Field Audit Trail) for watched objects, and lists changes made during a
-run that have no matching entry. Planned for Phase 2, next to the change
-detector.
+Added after the CACM review. Cryptographic checks cannot find steps that were
+never recorded. As a completeness check that does not rely on the agent,
+`AgentLedgerReconciliation` (the **Check history** button) compares a run's
+logged changes with Salesforce's own Field History for the records it touched,
+and lists changes made during the run that have no matching entry. It covers
+only history-tracked fields; logged fields that are not tracked, and objects
+without field history, are named in the result. Checked in a live org against
+CaseHistory: two agent runs reconciled completely; a Status change made directly
+during an open run was listed as not in the log.
 
-Built (November 2026): `AgentLedgerReconciliation`, the **Check history** button.
-Checked in a live org against CaseHistory: two agent runs reconciled completely;
-a Status change made directly during an open run was listed as not in the log.
+### 5.5 Closing runs [Built]
 
-### 5.5 Closing runs
-
-- Agent Script: closed by `after_reasoning` logic on conversation end.
-- Otherwise: a scheduled job closes runs inactive longer than the configured
-  time (default 30 minutes) and marks them **Incomplete (auto-closed)** in tamper
-  modes, so a missing close is visible rather than silent.
+The agent calls Seal AgentLedger Session when it finishes. Otherwise an hourly
+job closes runs inactive longer than the configured time (default 30 minutes):
+a run with entries is sealed, and either way it is marked **Incomplete**, so a
+missing close is visible rather than silent.
 
 ## 6. Integrity
 
-### 6.1 Hash v2, compatible with the open-source library
+### 6.1 Hash v2, compatible with the open-source library [Built]
 
 The same rules as `@vluthra/agent-ledger` v2 ([SIGNING.md](https://github.com/cluthrv/agentledger/blob/main/SIGNING.md)), so an exported run
 verifies with `verifyExportedSession` (npm) or `verify_exported_session` (PyPI):
@@ -209,51 +218,58 @@ Canonical JSON is implemented in Apex (string escaping and UTF-16 key order) and
 tested against vectors generated by the npm library, so both sides produce the
 same bytes.
 
-### 6.2 Legacy v1 runs
+### 6.2 Legacy v1 runs [Built]
 
 Existing runs keep verifying with v1. The v1 timestamp is formatted in the time
 zone of the user who created the run (`CreatedBy.TimeZoneSidKey`), so a verifier
 anywhere gets the same answer.
 
-### 6.3 Protection inside the org
+### 6.3 Protection inside the org [Built]
 
-- Entries cannot be edited; closed runs cannot be reopened or have hashed fields
-  changed (trigger-enforced, AgentLedger code bypasses only for its own writes).
-- Deletion only through the retention job, which can require an export first.
-- Verification runs on view in tamper modes and is logged; the badge always
-  shows when it last ran.
+Enforced by triggers today (AgentLedger's own code bypasses them only for its
+own writes):
+
+- Runs, entries and instruction snapshots are created only by AgentLedger.
+- Entries cannot be edited, except by users assigned the **AgentLedger Tamper
+  Testing** permission set (for testing tamper detection; verification catches
+  every such edit). The custom permission inside it alone is not enough, so the
+  profile grant from an "Admins Only" install does not allow edits.
+- Every custom field of a run is protected: identity, status, counts, root,
+  mode, integrity, related record and object, times, agent version, policy and
+  instructions fields.
+- Snapshots cannot be changed or deleted.
+- **Nothing can be deleted**: not runs, not entries, not snapshots. There is
+  no retention job (section 15).
+- Verification runs **on demand** (Verify on the run). The run keeps the result
+  of the latest check and its time; earlier checks are not logged (a
+  verification log is planned, section 15).
 
 A user with full admin rights can still disable or work around any in-org
-control. That is what export and anchoring address, and the docs say so.
+control, for example by deactivating triggers or deploying code. An export kept
+outside the org shows such a rewrite; anchoring (planned) would too. The README
+says so.
 
-### 6.4 Selective disclosure (added after the CACM review)
+### 6.4 Selective disclosure [Planned]
 
-- **One entry with its proof:** export a single entry, its Merkle proof (to be
-  rebuilt, verified against a root the auditor supplies) and the
-  run's anchor token, so an auditor can verify that one decision without seeing
-  the rest of the run.
-- **Salted commitments:** for fields whose values must not be stored, store a
-  salted hash instead of "(not stored)", so the value stays out of the log but
-  can be proven to match if it is disclosed later.
+See section 15. Today, privacy is handled by not storing values at all: with
+**Store field values** off, or a field in **Never store values of these
+fields**, its values are kept out of the field changes, the result and the
+logged request, and recorded as "(not stored)".
 
-Planned for Phase 3.
+### 6.5 Export [Built]
 
-### 6.5 Export Evidence
+Downloads a Tamper-Evident run as JSON in the library's `ExportedSession`
+shape. Anyone can verify it offline: `npx @vluthra/agent-ledger verify` or
+`python -m agentledger verify` (0.3.0 or later).
 
-Downloads the run as JSON in the library's `ExportedSession` shape, with the
-anchor token when present. An auditor verifies it offline:
-`npx @vluthra/agent-ledger verify` or `python -m agentledger verify` (0.3.0),
-and the RFC 3161 token with `openssl ts -verify`.
-
-Built (November 2026): `AgentLedgerEvidence`. Each record is
-`HashChainService.entryContentV2` plus the stored hash, so the verifiers
-recompute from the file alone; a `salesforce` block (org, run, exporter) is
-ignored by them. Values of fields the exporter cannot read are replaced by
-`[hidden]` (with the summary, request and result of that change, which repeat
-the values) and listed in `salesforce.hiddenFields`; those entries do not
-verify, by design. Checking real exports with the published libraries found
-that the Python verifier rejected action types outside its enum ("Query",
-"Data_Change"); 0.3.0 keeps unknown types as strings.
+`AgentLedgerEvidence`. Each record is `HashChainService.entryContentV2` plus the
+stored hash, so the verifiers recompute from the file alone; a `salesforce`
+block (org, run, exporter) is ignored by them. Values of fields the exporter
+cannot read are replaced by `[hidden]` (with the summary, request and result of
+that change, which repeat the values) and listed in `salesforce.hiddenFields`;
+those entries do not verify, by design. Checking real exports with the
+published libraries found that the Python verifier rejected action types outside
+its enum ("Query", "Data_Change"); 0.3.0 keeps unknown types as strings.
 
 ### 6.6 Hardening (November 2026)
 
@@ -414,83 +430,82 @@ A fresh install was walked through as a new admin would. Changes:
 - A test that created users after a Case failed with mixed DML in a fresh
   scratch org; it now creates them in their own context.
 
-## 7. Anchoring
+## 7. Anchoring [Planned]
 
-| Provider | How | Notes |
-| --- | --- | --- |
-| None | | Default |
-| RFC 3161 timestamp authority | Queueable callout after close via a Named Credential; DER request built in Apex over the root; token stored on the run | Presets for public TSAs (to be confirmed which are free for this use), or any URL |
-| Custom endpoint | POST `{sessionId, root, agentId, recordCount}` to a Named Credential | For a customer's own service, or a relay to a blockchain anchor such as the Arbitrum AnchorRegistry |
+See section 15. Spike S5 (section 12) confirmed that an RFC 3161 request can be
+built and sent from Apex; nothing of it ships in the package beyond two unused
+settings fields.
 
-No URLs or keys in code: endpoints and credentials live in Named Credentials the
-admin creates. A **Send test timestamp** button checks the setup.
+## 8. Configuration [Built]
 
-## 8. Configuration
+### 8.1 Storage [Built]
 
-### 8.1 Storage
+Custom metadata type `AgentLedger_Setting__mdt`: one `Org_Default` record plus
+one record per agent (or subagent) that overrides it. Custom metadata deploys
+between sandboxes and production like any other configuration. The Setup page
+writes it through the Metadata API (an admin with Customize Application) and
+reports whether each save applied.
 
-Custom metadata type `AgentLedger_Setting__mdt` (already prototyped in the Dev
-Hub org): one `Org_Default` record plus one record per agent that overrides it.
-Custom metadata deploys between sandboxes and production like any other
-configuration. The Setup page writes it through the Metadata API (an admin with
-Customize Application).
+### 8.2 AgentLedger Setup page [Built]
 
-### 8.2 AgentLedger Setup page
-
-| Section | Settings |
+| Section | Contents |
 | --- | --- |
-| General | Enabled; default mode |
-| Agents | Every agent in the org (read from `BotDefinition`) with enabled and mode overrides |
-| Capture | Watched objects (shows which have a detector trigger); auto-close minutes; if logging fails: continue or roll back |
-| Privacy | Store field values or only field names; fields never stored; retention period; export before delete |
-| Anchoring | Provider; Named Credential; Send test timestamp |
-| Health | Setup checklist (permission sets assigned, actions registered, component placed), open and incomplete runs, recent verification failures, last job runs |
+| Getting started | Checklist: open the app, try the sample run, assign permission sets, add the component, save settings, connect agents, turn on auto-close |
+| Health | Open, incomplete and tampered runs; snapshots; the auto-close job (on/off, run now); permission set counts, with Tamper Testing marked "should be 0 in production" |
+| Org settings | Enabled; default mode; if a change cannot be logged (continue or roll back); auto-close minutes; store field values; fields never stored; policy reference |
+| Agents | Every agent and subagent in the org, with its mode, policy reference and policy text, and the instructions to paste into it |
 
-## 9. User interface
+AgentLedger can be turned off only org-wide (the per-agent switch was removed
+in 0.1.0-25, because the Agent Id comes from the agent). **Watched objects**
+(limit detection to some objects) is a setting on `Org_Default`, not on the
+page. A retention setting exists in the metadata, but nothing acts on it.
+
+## 9. User interface [Built]
 
 - **Agent Activity timeline** (record page): one card per run with agent, who
-  started it, when, entry count and, in tamper modes, the integrity badge with
-  Verify and Export. Each entry shows an icon for its type, the summary, how it
-  was captured, and expands to reasoning, inputs, outputs and a field-change
-  table. Paged ("Show older runs"). Refreshes when a run updates.
+  started it, when, step count, what it acted under, and, in Tamper-Evident
+  mode, the integrity badge with Verify and Export. Each entry shows an icon for
+  its type, the summary, how it was captured, and expands to reasoning, inputs,
+  outputs and a field-change table. Check history on every run. Paged ("Show
+  older runs"), with a refresh button.
 - **Field-level security in the log:** a field change is shown only if the
   viewer can read that field.
 - **Record access:** a user sees a run only if they can read its related record
-  (checked with `UserRecordAccess`).
-- **AgentLedger app:** Agent Activity home (recent runs, filters, incomplete,
-  tampered), Agent Runs list, Setup page.
+  (checked with `UserRecordAccess`); a step on a record they cannot read is
+  shown without its content.
+- **AgentLedger app:** Agent Activity page (recent runs, filters by status,
+  integrity and agent), Agent Runs and Agent Run Entries tabs with read-only
+  layouts, Setup page.
 
-## 10. Permissions
+## 10. Permissions [Built]
 
 | Permission set | For | Grants |
 | --- | --- | --- |
-| AgentLedger Admin | Admins | Setup page, all runs, verification history |
-| AgentLedger User | Record owners, reviewers | Timeline, Verify, Export for records they can see |
+| AgentLedger Admin | Admins | Setup page, every run (read-only) |
+| AgentLedger User | Record owners, reviewers | Timeline, Verify, Export and Check history for records they can see; the actions |
 | AgentLedger Agent | Agent users (service agents) | The actions; no direct object edit |
+| AgentLedger Tamper Testing | Testing tamper detection only | Editing entries (6.3); never in production |
 
-Run and entry objects are Private; all access goes through AgentLedger's Apex,
+Run and entry objects are Private; access goes through AgentLedger's Apex,
 which enforces record access and field-level security as described above.
 
-## 11. Packaging and install
+## 11. Packaging and install [Built]
 
-**Scheduled jobs and upgrades.** Salesforce refuses to deploy (or upgrade a
-package with) Apex while a scheduled job is pending, unless "Allow deployments
-of components when corresponding Apex jobs are pending or in progress" is on in
-Deployment Settings. The auto-close job schedules a dependency-free wrapper
-(`AgentLedgerScheduler`, which starts the batch by name), and the Setup page
-will offer to pause and resume auto-close around upgrades.
-
-
-- One unlocked package (core, UI, actions, setup page), no namespace for the
-  open-source release; the `aledger` namespace is reserved for the AppExchange
-  listing later.
-- Action registrations: inside the package (Spike S2 confirmed unlocked
-  packages can carry `GenAiFunction`), built in an Agentforce-shaped build org.
-  Beta versions are built with code coverage (latest 0.1.0-11); promoting a
-  released version, which production orgs need, is the next packaging step.
+- One unlocked package (core, UI, actions, Setup page), no namespace. Beta
+  versions are built with code coverage (latest 0.1.0-33, every class above
+  75%) and install in Developer Edition orgs, sandboxes and scratch orgs.
   Installing from source with `scripts/deploy.mjs` remains for development.
-- First open of the AgentLedger app shows the setup checklist.
-- Install tested on a fresh Agentforce Developer Edition org before each release.
+- Action registrations (`GenAiFunction`) are inside the package (Spike S2),
+  built in an Agentforce-shaped build org.
+- **Scheduled jobs and upgrades.** Salesforce refuses to deploy Apex while a
+  scheduled job referencing it is pending. The auto-close job schedules a
+  dependency-free wrapper (`AgentLedgerScheduler`, which starts the batch by
+  name), so package upgrades go through with auto-close on; `scripts/deploy.mjs`
+  pauses and resumes the job for source deploys.
+- Page layouts ship with the package; an upgrade keeps the layouts an org
+  already has.
+- Each version is installed or upgraded in clean scratch orgs and checked with
+  the hardening suite (6.6) before release.
 
 ## 12. Spikes
 
@@ -512,24 +527,38 @@ reasoning, which is exactly what a record owner needs to see. Its "Update"
 entry was written by the model and carries no before and after values, which
 recorded actions fix.
 
-## 13. Delivery plan
+## 13. Delivery
 
-| Phase | Contents |
-| --- | --- |
-| **1** | Bug fixes (time zone, clock, locking, 15/18 Ids, `.forceignore`), data model changes, settings and Setup page (General, Agents, Capture), recorded actions, implicit runs, auto-close, new timeline, permission sets, record access and field-level security |
-| **2** | Agent Script template, change detector, privacy and retention, Agent Activity page |
-| **3** | Hash v2, Export Evidence, verification log, RFC 3161 and custom anchoring, Setup page (Privacy, Anchoring, Health) |
-| Later | Human override module, reconciliation with Agentforce session tracing, multi-agent run linking |
+The original plan had three phases. What shipped by 0.1.0-33: all of phase 1
+(bug fixes, data model, settings and Setup page, recorded actions, implicit
+runs, auto-close, timeline, permission sets, record access and field-level
+security); from phase 2, the change detector, the privacy settings and the
+Agent Activity page; from phase 3, hash v2, Export, Check history and the
+Health section. Everything else from the plan is in section 15. Version by
+version changes are in [CHANGELOG.md](CHANGELOG.md).
 
-Every phase: Apex tests, cross-language hash vectors (from
-Phase 3), and an end-to-end pass with the Opportunity and Case agents in the Dev
-Hub org.
+## 14. Decisions taken
 
-## 14. Decisions requested
+1. Settings in custom metadata, edited through the Setup page.
+2. Implicit runs: any AgentLedger action opens a run.
+3. If logging fails inside a recorded action: by default **roll back the
+   change** in Tamper-Evident mode and **continue** in Activity Log mode;
+   configurable.
+4. The permission sets in section 10.
 
-1. Settings in custom metadata, edited through the Setup page (recommended), or a
-   simpler custom setting that cannot be deployed between orgs.
-2. Implicit runs (any AgentLedger action opens a run) as the default.
-3. If logging fails inside a recorded action: default to **roll back the
-   change** in tamper modes and **continue** in Activity Log mode.
-4. The three permission sets above.
+## 15. Planned (not built)
+
+None of these is in the package. They are listed so the design is complete,
+not as features.
+
+| Item | What it would do | Notes |
+| --- | --- | --- |
+| **External anchoring** (Tamper-Evident + Anchored mode) | After a run closes, timestamp its root with an RFC 3161 authority (or a customer's own endpoint through a Named Credential) and store the token, so a rewrite inside the org is detectable without a saved export | Spike S5 worked from Apex with DigiCert and Sectigo; presets, Named Credential setup and a "Send test timestamp" button were designed |
+| **Verification log** (`Agent_Run_Verification__c`) | Keep every check of a run (who, when, result, failing checks), so "was it ever found tampered" can be answered | Today only the latest result and its time are kept |
+| **Agent Script template** (capture layer 2) | A ready-to-copy `.agent` snippet: `before_reasoning` opens a run, each business action logs through `run`, `after_reasoning` closes the turn | Spike S3 confirmed the hooks run once per turn |
+| **Single-entry proofs** | Export one entry with its Merkle proof (and the anchor token), so an auditor can verify one decision without seeing the rest of the run | |
+| **Salted commitments** | For fields whose values must not be stored, store a salted hash instead of "(not stored)", so the value can be proven later if disclosed | Today such values are simply not stored |
+| **Retention and erasure** | A job that deletes runs older than a retention period, optionally after an export, and a way to handle erasure requests | Today nothing can be deleted; the README says not to log values that may have to be erased |
+| **Snapshot of the policy text** | Keep the policy text once per distinct hash, as instructions are kept | Today only the policy's fingerprint is stored |
+| **Tamper Testing banner** | A warning across the top of the Setup page while anyone holds the AgentLedger Tamper Testing permission set | Today the Health section shows the count with a warning icon |
+| **Later ideas** | Server-side agent identity, conversation-keyed runs for service agents, a per-agent object and field allowlist, human override module, reconciliation with Agentforce session tracing, multi-agent run linking | |
