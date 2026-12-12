@@ -45,7 +45,11 @@ public with sharing class AgentLedgerGuard {
         Agent_Audit_Session__c.Agent_Version__c,
         Agent_Audit_Session__c.Instructions_Hash__c,
         Agent_Audit_Session__c.Policy_Reference__c,
-        Agent_Audit_Session__c.Policy_Hash__c
+        Agent_Audit_Session__c.Policy_Hash__c,
+        Agent_Audit_Session__c.Related_Object__c,
+        Agent_Audit_Session__c.Platform__c,
+        Agent_Audit_Session__c.Initiator__c,
+        Agent_Audit_Session__c.Turn_Count__c
     };
 
     private static Integer ledgerWriteDepth = 0;

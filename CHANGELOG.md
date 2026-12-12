@@ -4,7 +4,7 @@ What changed in each version of AgentLedger for Agentforce, and what to check
 after upgrading, newest first. Install or upgrade from the link in the
 [README](README.md#install); settings, runs and the auto-close job are kept.
 
-## 0.1.0-31 and 0.1.0-32
+## 0.1.0-31 to 0.1.0-33
 
 - **Only the AgentLedger Tamper Testing permission set allows editing entries.**
   Installing "for Admins Only" gives the System Administrator profile the
@@ -25,6 +25,9 @@ after upgrading, newest first. Install or upgrade from the link in the
   not checked: Stage").
 - Users without an AgentLedger permission set see a plain message on record
   pages, and the Agent Activity tab says which runs it lists for non-admins.
+- **Every field of a run is protected,** including Related Object, Platform,
+  Initiator and Turn Count, which admins with "Edit Read Only Fields" could
+  change inline before.
 
 ## 0.1.0-27 to 0.1.0-30
 

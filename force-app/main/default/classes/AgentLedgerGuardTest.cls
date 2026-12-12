@@ -47,7 +47,7 @@ private class AgentLedgerGuardTest {
     }
 
     @isTest
-    static void protectedRunFieldsCannotBeChangedButOthersCan() {
+    static void protectedRunFieldsCannotBeChanged() {
         Id sessionId = closedRun();
 
         System.runAs(plainUser()) {
@@ -57,8 +57,17 @@ private class AgentLedgerGuardTest {
             Database.SaveResult forged = Database.update(new Agent_Audit_Session__c(Id = sessionId, Integrity__c = 'Verified'), false);
             System.assert(!forged.isSuccess(), 'setting the integrity result by hand is blocked');
 
-            Database.SaveResult note = Database.update(new Agent_Audit_Session__c(Id = sessionId, Initiator__c = 'Support desk'), false);
-            System.assert(note.isSuccess(), 'non-protected fields stay editable');
+            // Every field AgentLedger writes is protected, including the ones
+            // Check history, the export and the Activity page read.
+            Database.SaveResult related = Database.update(new Agent_Audit_Session__c(Id = sessionId, Related_Object__c = 'Account'), false);
+            System.assert(!related.isSuccess(), 'changing the related object is blocked');
+            System.assert(related.getErrors()[0].getMessage().contains('cannot be changed'), related.getErrors()[0].getMessage());
+            System.assert(!Database.update(new Agent_Audit_Session__c(Id = sessionId, Platform__c = 'other'), false).isSuccess(),
+                'changing the platform is blocked');
+            System.assert(!Database.update(new Agent_Audit_Session__c(Id = sessionId, Initiator__c = 'Support desk'), false).isSuccess(),
+                'changing the initiator is blocked');
+            System.assert(!Database.update(new Agent_Audit_Session__c(Id = sessionId, Turn_Count__c = 9), false).isSuccess(),
+                'changing the turn count is blocked');
 
             Database.DeleteResult deleted = Database.delete(sessionId, false);
             System.assert(!deleted.isSuccess(), 'deleting a run is blocked');

@@ -73,6 +73,8 @@ export default class RecordAuditTrail extends LightningElement {
     rawRuns = [];
     instructions;
     instructionsLoading = false;
+    focusDialog = false;
+    returnFocusTo;
 
     connectedCallback() {
         this.load();
@@ -106,6 +108,8 @@ export default class RecordAuditTrail extends LightningElement {
     async handleViewInstructions(event) {
         event.preventDefault();
         const snapshotId = event.currentTarget.dataset.snapshotId;
+        this.returnFocusTo = event.currentTarget;
+        this.focusDialog = true;
         this.instructionsLoading = true;
         this.instructions = { title: 'Agent instructions', content: '' };
         try {
@@ -120,14 +124,32 @@ export default class RecordAuditTrail extends LightningElement {
             };
         } catch (error) {
             this.instructions = undefined;
+            this.focusDialog = false;
             this.dispatchEvent(new ShowToastEvent({ title: 'Could not show instructions', message: reduceError(error), variant: 'error' }));
         } finally {
             this.instructionsLoading = false;
         }
     }
 
+    // Move focus into the dialog when it opens, so Escape and screen readers reach it.
+    renderedCallback() {
+        if (this.focusDialog && this.instructions) {
+            const dialog = this.template.querySelector('section[role="dialog"]');
+            if (dialog) {
+                this.focusDialog = false;
+                dialog.focus();
+            }
+        }
+    }
+
     handleCloseInstructions() {
         this.instructions = undefined;
+        this.focusDialog = false;
+        const link = this.returnFocusTo;
+        this.returnFocusTo = undefined;
+        if (link && link.isConnected) {
+            link.focus();
+        }
     }
 
     handleModalKey(event) {
