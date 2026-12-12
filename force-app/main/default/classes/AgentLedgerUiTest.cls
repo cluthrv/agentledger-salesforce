@@ -142,17 +142,28 @@ private class AgentLedgerUiTest {
         insert snap;
         AgentLedgerGuard.endLedgerWrite();
 
-        AgentLedgerTimelineController.InstructionsView v = AgentLedgerTimelineController.getInstructions(snap.Id);
-        System.assertEquals('Qualify opportunities.', v.content);
-        System.assertEquals('Sales_Agent', v.agent);
-        System.assertEquals('v2', v.agentVersion);
+        System.runAs(AgentLedgerTestUsers.withPermissionSet('alinstr', 'AgentLedger_User')) {
+            AgentLedgerTimelineController.InstructionsView v = AgentLedgerTimelineController.getInstructions(snap.Id);
+            System.assertEquals('Qualify opportunities.', v.content);
+            System.assertEquals('Sales_Agent', v.agent);
+            System.assertEquals('v2', v.agentVersion);
 
-        Id missing = Id.valueOf(Agent_Instructions_Snapshot__c.SObjectType.getDescribe().getKeyPrefix() + '000000000000');
-        try {
-            AgentLedgerTimelineController.getInstructions(missing);
-            System.assert(false, 'a missing snapshot is refused');
-        } catch (AuraHandledException e) {
-            System.assert(true);
+            Id missing = Id.valueOf(Agent_Instructions_Snapshot__c.SObjectType.getDescribe().getKeyPrefix() + '000000000000');
+            try {
+                AgentLedgerTimelineController.getInstructions(missing);
+                System.assert(false, 'a missing snapshot is refused');
+            } catch (AuraHandledException e) {
+                System.assert(true);
+            }
+        }
+        // Without an AgentLedger permission set, the instructions are not shown.
+        System.runAs(AgentLedgerTestUsers.withPermissionSet('alnoperm', 'AgentLedger_Agent')) {
+            try {
+                AgentLedgerTimelineController.getInstructions(snap.Id);
+                System.assert(false, 'no read access, no instructions');
+            } catch (AuraHandledException e) {
+                System.assert(true);
+            }
         }
     }
 

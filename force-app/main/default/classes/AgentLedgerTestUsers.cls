@@ -41,6 +41,16 @@ public class AgentLedgerTestUsers {
         return u;
     }
 
+    /** A Standard User with one of the package's permission sets, for example AgentLedger_User. */
+    public static User withPermissionSet(String alias, String permissionSetName) {
+        User u = create(alias, false);
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            insert new PermissionSetAssignment(AssigneeId = u.Id,
+                PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = :permissionSetName LIMIT 1].Id);
+        }
+        return u;
+    }
+
     private static User create(String alias, Boolean tamperTesting) {
         User me = [SELECT LocaleSidKey, LanguageLocaleKey, EmailEncodingKey, TimeZoneSidKey FROM User WHERE Id = :UserInfo.getUserId()];
         User u = new User(
