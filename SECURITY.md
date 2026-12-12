@@ -10,8 +10,8 @@ Please report it privately, not in a public issue: on this repository's
 vulnerability reporting). Include the package version (Setup → Installed
 Packages), what you did, what you expected, and what happened.
 
-You will get a reply within a few days. Once a fix is released, the report can
-be credited in the [changelog](CHANGELOG.md) if you wish.
+Once a fix is released, the report can be credited in the
+[changelog](CHANGELOG.md) if you wish.
 
 ## What counts
 
@@ -26,8 +26,8 @@ Anything that lets someone, without it being detected:
 - get around the settings that keep field values out of the log.
 
 Known limits are listed in the README under "What it does and does not
-prove" (for example, someone who can deploy code or deactivate triggers can
-change the ledger; export and anchoring address that). Reports that go
+prove" (for example, an administrator who deactivates triggers can rewrite the
+ledger inside the org; an export kept outside the org shows such a rewrite). Reports that go
 beyond those limits are still welcome.
 
 ## Supported versions
