@@ -23,6 +23,24 @@ public class AgentLedgerTestUsers {
         return create(alias, true);
     }
 
+    /**
+     * As ledgerAdmin, plus the custom permission AgentLedger_Allow_Entry_Edits
+     * through another permission set, the way the "Install for Admins Only"
+     * profile grant gives it, but without the Tamper Testing permission set.
+     */
+    public static User editPermissionWithoutTamperTesting(String alias) {
+        User u = create(alias, false);
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            PermissionSet ps = new PermissionSet(Name = 'AL_Grant_' + alias.left(8) + '_' + String.valueOf(Math.abs(Crypto.getRandomInteger())),
+                                                 Label = 'AgentLedger grant ' + alias);
+            insert ps;
+            Id permissionId = [SELECT Id FROM CustomPermission WHERE DeveloperName = :AgentLedgerGuard.EDIT_PERMISSION LIMIT 1].Id;
+            insert new SetupEntityAccess(ParentId = ps.Id, SetupEntityId = permissionId);
+            insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = ps.Id);
+        }
+        return u;
+    }
+
     private static User create(String alias, Boolean tamperTesting) {
         User me = [SELECT LocaleSidKey, LanguageLocaleKey, EmailEncodingKey, TimeZoneSidKey FROM User WHERE Id = :UserInfo.getUserId()];
         User u = new User(

@@ -105,6 +105,22 @@ private class AgentLedgerGuardTest {
     }
 
     @isTest
+    static void theEditPermissionWithoutTheTamperTestingPermissionSetIsRefused() {
+        Id sessionId = closedRun();
+        Agent_Audit_Record__c entry = [SELECT Id FROM Agent_Audit_Record__c WHERE Audit_Session__c = :sessionId AND Sequence_Number__c = 1];
+
+        System.runAs(AgentLedgerTestUsers.editPermissionWithoutTamperTesting('algrant')) {
+            System.assert(FeatureManagement.checkPermission(AgentLedgerGuard.EDIT_PERMISSION),
+                'the user holds the custom permission, as admins do after an Admins Only install');
+            System.assert(!AgentLedgerGuard.manualEditsAllowed(), 'but without the Tamper Testing permission set it is ignored');
+            Database.SaveResult edited = Database.update(new Agent_Audit_Record__c(Id = entry.Id, Reasoning__c = 'rewritten'), false);
+            System.assert(!edited.isSuccess(), 'editing an entry is blocked');
+            System.assert(edited.getErrors()[0].getMessage().contains('cannot be edited'), edited.getErrors()[0].getMessage());
+        }
+        System.assert(AgentAuditRecorder.verifySession(sessionId).valid, 'the run is unchanged');
+    }
+
+    @isTest
     static void verificationRecordsTheResultWithItsTimeAndKeepsTheLifecycle() {
         Id sessionId = closedRun();
         Agent_Audit_Session__c before = load(sessionId);

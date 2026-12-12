@@ -6,9 +6,12 @@
  * changed, except by AgentLedger's own code. Called from the triggers on
  * Agent_Audit_Record__c and Agent_Audit_Session__c.
  *
- * For tamper-detection testing, a user with the custom permission
- * AgentLedger_Allow_Entry_Edits (permission set AgentLedger Tamper Testing)
- * may edit entries, and nothing else: entries still cannot be created or
+ * For tamper-detection testing, a user assigned the permission set
+ * AgentLedger Tamper Testing may edit entries, and nothing else. The custom
+ * permission AgentLedger_Allow_Entry_Edits alone is not enough: Salesforce's
+ * "Install for Admins Only" option grants it to the System Administrator
+ * profile, so the guard also requires an active assignment of the permission
+ * set, which the Setup page counts. Entries still cannot be created or
  * deleted, and snapshots and protected run fields still cannot change.
  * Verification detects every such edit.
  *
@@ -19,6 +22,9 @@
 public with sharing class AgentLedgerGuard {
 
     public static final String EDIT_PERMISSION = 'AgentLedger_Allow_Entry_Edits';
+    public static final String TAMPER_TESTING_PERMISSION_SET = 'AgentLedger_Tamper_Testing';
+
+    private static Boolean tamperTestingAssigned;
 
     /** Run fields only AgentLedger code may change. */
     public static final List<Schema.SObjectField> PROTECTED_RUN_FIELDS = new List<Schema.SObjectField>{
@@ -129,9 +135,33 @@ public with sharing class AgentLedgerGuard {
         return out;
     }
 
-    /** True when the running user may edit entries for testing. */
+    /**
+     * True when the running user may edit entries for testing: the user holds
+     * the custom permission AND has an active assignment of the Tamper Testing
+     * permission set. A profile grant of the custom permission is ignored.
+     */
     public static Boolean manualEditsAllowed() {
-        return allowManualEditsForTest || FeatureManagement.checkPermission(EDIT_PERMISSION);
+        if (allowManualEditsForTest) {
+            return true;
+        }
+        if (!FeatureManagement.checkPermission(EDIT_PERMISSION)) {
+            return false;
+        }
+        return hasTamperTestingAssignment();
+    }
+
+    /** Whether the running user has an active Tamper Testing assignment. Queried once per transaction. */
+    private static Boolean hasTamperTestingAssignment() {
+        if (tamperTestingAssigned == null) {
+            tamperTestingAssigned = ![
+                SELECT Id FROM PermissionSetAssignment
+                WHERE AssigneeId = :UserInfo.getUserId()
+                AND PermissionSet.Name = :TAMPER_TESTING_PERMISSION_SET
+                AND IsActive = true
+                LIMIT 1
+            ].isEmpty();
+        }
+        return tamperTestingAssigned;
     }
 
     /** AgentLedger's own writes, and Apex tests that set up unusual ledger states. */
