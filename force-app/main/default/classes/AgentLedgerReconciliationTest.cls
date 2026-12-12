@@ -67,6 +67,24 @@ private class AgentLedgerReconciliationTest {
     }
 
     @isTest
+    static void loggedFieldsWithoutHistoryTrackingAreNamed() {
+        settings();
+        Case c = new Case(Subject = 'Reconcile', Status = 'New', Origin = 'Web');
+        insert c;
+        Id runId = escalated(c);
+        AgentLedgerReconciliation.historyForTest = new List<AgentLedgerReconciliation.HistoryRow>();
+
+        AgentLedgerReconciliation.trackedFieldsForTest = new Set<String>();
+        AgentLedgerReconciliation.Result r = AgentLedgerReconciliation.reconcileRun(runId);
+        System.assert(r.summary.contains('Not tracked, so not checked: '), r.summary);
+        System.assert(r.untrackedFields.contains('Status'), r.untrackedFields);
+
+        AgentLedgerReconciliation.trackedFieldsForTest = new Set<String>{ 'case.status' };
+        r = AgentLedgerReconciliation.reconcileRun(runId);
+        System.assert(!r.summary.contains('Not tracked'), r.summary);
+    }
+
+    @isTest
     static void unreadableValuesAreHidden() {
         settings();
         Case c = new Case(Subject = 'Reconcile', Status = 'New', Origin = 'Web');

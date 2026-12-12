@@ -22,6 +22,8 @@ public without sharing class AgentLedgerReconciliation {
         @AuraEnabled public Integer matched = 0;
         @AuraEnabled public List<Missing> missing = new List<Missing>();
         @AuraEnabled public List<String> notTracked = new List<String>();
+        /** Logged fields with Field History Tracking off, so Salesforce has nothing to compare. */
+        @AuraEnabled public List<String> untrackedFields = new List<String>();
         @AuraEnabled public String summary;
     }
 
@@ -66,6 +68,10 @@ public without sharing class AgentLedgerReconciliation {
     @TestVisible
     private static List<HistoryRow> historyForTest;
 
+    /** Tracked fields ("Object.Field", lower case) to use instead of the org's, for tests. */
+    @TestVisible
+    private static Set<String> trackedFieldsForTest;
+
     public class ReconciliationException extends Exception {}
 
     @AuraEnabled
@@ -95,6 +101,7 @@ public without sharing class AgentLedgerReconciliation {
         // How many times the log has each record and field changed: each
         // Field History row must be matched by a change of its own.
         Map<String, Integer> logged = new Map<String, Integer>();
+        Map<String, Set<String>> loggedFieldsByRecord = new Map<String, Set<String>>();
         for (Agent_Audit_Record__c e : [
             SELECT Target_Record_Id__c, Target_Object__c, Field_Changes__c
             FROM Agent_Audit_Record__c WHERE Audit_Session__c = :runId
@@ -113,6 +120,10 @@ public without sharing class AgentLedgerReconciliation {
                     if (f != null) {
                         String key = rec + '|' + f.toLowerCase();
                         logged.put(key, (logged.containsKey(key) ? logged.get(key) : 0) + 1);
+                        if (!loggedFieldsByRecord.containsKey(rec)) {
+                            loggedFieldsByRecord.put(rec, new Set<String>());
+                        }
+                        loggedFieldsByRecord.get(rec).add(f);
                     }
                 }
             } catch (Exception ex) {
@@ -153,6 +164,19 @@ public without sharing class AgentLedgerReconciliation {
                 continue;
             }
             Map<String, Schema.SObjectField> fields = type == null ? null : type.getDescribe().fields.getMap();
+            Set<String> loggedHere = new Set<String>();
+            for (String rec : idsByObject.get(obj)) {
+                if (loggedFieldsByRecord.containsKey(rec)) {
+                    loggedHere.addAll(loggedFieldsByRecord.get(rec));
+                }
+            }
+            for (String field : untracked(obj, loggedHere)) {
+                Schema.SObjectField sf = fields == null ? null : fields.get(field.toLowerCase());
+                String label = sf == null ? field : sf.getDescribe().getLabel();
+                if (!result.untrackedFields.contains(label)) {
+                    result.untrackedFields.add(label);
+                }
+            }
             rows.sort();
             for (HistoryRow h : rows) {
                 if (h.field == null || h.field.equalsIgnoreCase('created')) {
@@ -194,10 +218,49 @@ public without sharing class AgentLedgerReconciliation {
         if (!result.notTracked.isEmpty()) {
             result.summary += ' No field history for: ' + String.join(result.notTracked, ', ') + '.';
         }
+        if (!result.untrackedFields.isEmpty()) {
+            result.summary += ' Not tracked, so not checked: ' + String.join(result.untrackedFields, ', ') + '.';
+        }
         if (restricted > 0) {
             result.summary += ' ' + restricted + ' record(s) the run touched were not checked because you do not have access to them.';
         }
         return result;
+    }
+
+    /** The given fields of an object that do not have Field History Tracking turned on. */
+    private static List<String> untracked(String objectName, Set<String> fieldNames) {
+        List<String> out = new List<String>();
+        if (fieldNames.isEmpty()) {
+            return out;
+        }
+        Set<String> tracked = new Set<String>();
+        if (trackedFieldsForTest != null) {
+            for (String f : fieldNames) {
+                if (trackedFieldsForTest.contains((objectName + '.' + f).toLowerCase())) {
+                    tracked.add(f.toLowerCase());
+                }
+            }
+        } else {
+            try {
+                for (FieldDefinition fd : [
+                    SELECT QualifiedApiName, IsFieldHistoryTracked FROM FieldDefinition
+                    WHERE EntityDefinition.QualifiedApiName = :objectName AND QualifiedApiName IN :fieldNames
+                ]) {
+                    if (fd.IsFieldHistoryTracked) {
+                        tracked.add(fd.QualifiedApiName.toLowerCase());
+                    }
+                }
+            } catch (Exception e) {
+                return out; // tracking unknown: say nothing rather than guess
+            }
+        }
+        for (String f : fieldNames) {
+            if (!tracked.contains(f.toLowerCase())) {
+                out.add(f);
+            }
+        }
+        out.sort();
+        return out;
     }
 
     /**
