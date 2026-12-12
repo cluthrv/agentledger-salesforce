@@ -110,11 +110,13 @@ export default class RecordAuditTrail extends LightningElement {
         this.instructions = { title: 'Agent instructions', content: '' };
         try {
             const v = await getInstructions({ snapshotId });
+            const structured = readInstructions(v.content);
             this.instructions = {
-                title: 'Instructions: ' + (v.agent || 'agent') + (v.agentVersion ? ' ' + v.agentVersion : ''),
+                title: 'Instructions: ' + instructionsName(v.agent, v.agentVersion),
                 capturedAt: v.capturedAt,
                 hash: v.instructionsHash,
-                content: v.content || '(No instructions text was captured.)'
+                structured,
+                content: structured ? null : v.content || '(No instructions text was captured.)'
             };
         } catch (error) {
             this.instructions = undefined;
@@ -303,6 +305,53 @@ function downloadJson(json, fileName) {
         // eslint-disable-next-line @lwc/lwc/no-async-operation
         setTimeout(() => URL.revokeObjectURL(objectUrl), 10000);
     }
+}
+
+/** "Agent v4": the version alone when it already names the agent. */
+function instructionsName(agent, version) {
+    if (!version) {
+        return agent || 'agent';
+    }
+    if (!agent || version.toLowerCase().startsWith(agent.toLowerCase())) {
+        return version;
+    }
+    return agent + ' ' + version;
+}
+
+/**
+ * A snapshot's stored JSON as sections to show: the coverage note, then one
+ * section per subagent with its description and instructions. Null when the
+ * content is not that JSON (older snapshots), so it is shown as plain text.
+ * Only the display changes; the stored content and its hash do not.
+ */
+function readInstructions(content) {
+    let doc;
+    try {
+        doc = JSON.parse(content);
+    } catch {
+        return null;
+    }
+    if (!doc || typeof doc !== 'object' || !Array.isArray(doc.subagents)) {
+        return null;
+    }
+    const text = (v) => (typeof v === 'string' ? v : v == null ? '' : JSON.stringify(v));
+    const sections = doc.subagents.map((sub, i) => {
+        const s = sub && typeof sub === 'object' ? sub : {};
+        const instructions = (Array.isArray(s.instructions) ? s.instructions : [])
+            .map((ins, j) => ({
+                key: 'i' + i + '-' + j,
+                text: text(ins && typeof ins === 'object' ? ins.text : ins)
+            }))
+            .filter((ins) => ins.text);
+        return {
+            key: 's' + i,
+            label: text(s.label) || text(s.name) || 'Subagent ' + (i + 1),
+            description: text(s.description),
+            instructions,
+            hasInstructions: instructions.length > 0
+        };
+    });
+    return { coverage: text(doc.coverage), sections, noSections: sections.length === 0 };
 }
 
 function reduceError(error) {

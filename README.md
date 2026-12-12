@@ -142,10 +142,11 @@ pending, and the script pauses and resumes the auto-close job for you.
   the Setup page counts.
 - **Page layouts ship with the package** for Agent Runs, Agent Run Entries and
   Agent Instructions Snapshots, with every field read-only. A new install gets
-  them. An upgrade keeps the layouts the org already has, so to get them,
-  deploy them from source: `sf project deploy start -o <org> --source-dir
-  force-app/main/default/layouts`. **view instructions** on a run now opens
-  the instructions in a dialog, whatever the layout.
+  them. An upgrade keeps the layouts the org already has. To add the fields,
+  edit each layout (Setup → Object Manager → the object → Page Layouts), or,
+  from a clone of this repo, deploy the new ones: `sf project deploy start -o
+  <org> --source-dir force-app/main/default/layouts`. **view instructions** on a run now opens
+  the instructions in a dialog, grouped by subagent, whatever the layout.
 - **Update and Create Record (AgentLedger) refuse picklist values the field
   does not offer** (for example Stage "Banana"), and list the valid ones.
   Values can be given by API value or label.

@@ -136,3 +136,8 @@
 .reconcile-missing {
     background: var(--slds-g-color-warning-base-90, #fef1ee);
 }
+.instruction {
+    border-left: 3px solid var(--slds-g-color-border-base-1, #e5e5e5);
+    padding-left: 0.5rem;
+    margin-bottom: 0.5rem;
+}
