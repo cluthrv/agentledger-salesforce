@@ -145,6 +145,52 @@ private class AgentLedgerRecordedActionsTest {
     }
 
     @isTest
+    static void picklistValuesMustBeOnesTheFieldOffers() {
+        settings('Activity_Log', null);
+        Opportunity o = new Opportunity(Name = 'Picklist test', StageName = 'Prospecting', CloseDate = Date.today().addDays(30));
+        insert o;
+
+        // A value the picklist does not offer is refused, with the valid values, and logged as an Error.
+        UpdateRecordAgentLedgerAction.Result banana = updateCase(o.Id, '{"StageName": "Banana"}', AGENT, null);
+        System.assert(!banana.success);
+        System.assert(banana.errorMessage.contains('Banana is not a valid value for Stage.'), banana.errorMessage);
+        System.assert(banana.errorMessage.contains('Valid values: ') && banana.errorMessage.contains('Prospecting'), banana.errorMessage);
+        System.assertEquals('Prospecting', [SELECT StageName FROM Opportunity WHERE Id = :o.Id].StageName);
+        Agent_Audit_Record__c failed = [SELECT Action_Type__c, Summary__c FROM Agent_Audit_Record__c WHERE Action_Type__c = 'Error'];
+        System.assertEquals('Error', failed.Action_Type__c);
+
+        // Case is ignored, and the stored value is the API value.
+        UpdateRecordAgentLedgerAction.Result ok = updateCase(o.Id, '{"StageName": "needs analysis"}', AGENT, null);
+        System.assert(ok.success, ok.errorMessage);
+        System.assertEquals('Needs Analysis', [SELECT StageName FROM Opportunity WHERE Id = :o.Id].StageName);
+
+        // Create checks picklists too.
+        CreateRecordAgentLedgerAction.Request req = new CreateRecordAgentLedgerAction.Request();
+        req.objectApiName = 'Task';
+        req.fieldValues = '{"Subject": "Follow up", "Status": "Sort of started"}';
+        req.reasoning = 'Follow up with the customer.';
+        req.agentId = AGENT;
+        CreateRecordAgentLedgerAction.Result created = CreateRecordAgentLedgerAction.execute(new List<CreateRecordAgentLedgerAction.Request>{ req })[0];
+        System.assert(!created.success);
+        System.assert(created.errorMessage.contains('Sort of started is not a valid value for Status.'), created.errorMessage);
+        System.assertEquals(0, [SELECT COUNT() FROM Task WHERE Subject = 'Follow up']);
+    }
+
+    @isTest
+    static void aPicklistValueCanBeNamedByItsLabel() {
+        Schema.DescribeFieldResult stage = Opportunity.StageName.getDescribe();
+        Schema.PicklistEntry first;
+        for (Schema.PicklistEntry e : stage.getPicklistValues()) {
+            if (e.isActive()) {
+                first = e;
+                break;
+            }
+        }
+        System.assertEquals(first.getValue(), AgentLedgerRecordSupport.coerce(stage, '  ' + first.getLabel().toUpperCase() + ' '));
+        System.assertEquals(null, AgentLedgerRecordSupport.coerce(stage, ' '));
+    }
+
+    @isTest
     static void datesAndNumbersAreLoggedAsTheFieldShowsThem() {
         Schema.DescribeFieldResult closeDate = Opportunity.CloseDate.getDescribe();
         Schema.DescribeFieldResult expected = Opportunity.ExpectedRevenue.getDescribe();

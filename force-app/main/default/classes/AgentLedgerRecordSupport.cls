@@ -232,6 +232,18 @@ public with sharing class AgentLedgerRecordSupport {
             return null;
         }
         String s = String.valueOf(value).trim();
+        if (d.getType() == Schema.DisplayType.PICKLIST) {
+            return picklistValue(d, s);
+        }
+        if (d.getType() == Schema.DisplayType.MULTIPICKLIST) {
+            List<String> chosen = new List<String>();
+            for (String part : s.split(';')) {
+                if (String.isNotBlank(part)) {
+                    chosen.add(picklistValue(d, part.trim()));
+                }
+            }
+            return chosen.isEmpty() ? null : String.join(chosen, ';');
+        }
         try {
             switch on d.getType() {
                 when BOOLEAN {
@@ -268,6 +280,39 @@ public with sharing class AgentLedgerRecordSupport {
         } catch (Exception e) {
             throw new RecordException('"' + s + '" is not a valid value for ' + d.getName() + ' (' + String.valueOf(d.getType()) + ').');
         }
+    }
+
+    private static final Integer MAX_LISTED_VALUES = 25;
+
+    /**
+     * The API value of an active picklist value, named by its API value or its
+     * label (case ignored). Salesforce accepts any text in a picklist that is
+     * not restricted, so this refuses values the field does not offer.
+     */
+    @TestVisible
+    private static String picklistValue(Schema.DescribeFieldResult d, String given) {
+        List<String> labels = new List<String>();
+        for (Schema.PicklistEntry e : d.getPicklistValues()) {
+            if (!e.isActive()) {
+                continue;
+            }
+            if (e.getValue().equalsIgnoreCase(given) || (e.getLabel() != null && e.getLabel().equalsIgnoreCase(given))) {
+                return e.getValue();
+            }
+            labels.add(e.getLabel());
+        }
+        String listed = String.join(firstOf(labels, MAX_LISTED_VALUES), ', ')
+            + (labels.size() > MAX_LISTED_VALUES ? ' and ' + (labels.size() - MAX_LISTED_VALUES) + ' more' : '');
+        throw new RecordException(given + ' is not a valid value for ' + d.getLabel() + '.'
+            + (labels.isEmpty() ? '' : ' Valid values: ' + listed + '.'));
+    }
+
+    private static List<String> firstOf(List<String> items, Integer count) {
+        List<String> out = new List<String>();
+        for (Integer i = 0; i < count && i < items.size(); i++) {
+            out.add(items[i]);
+        }
+        return out;
     }
 
     /**
