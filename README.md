@@ -93,9 +93,8 @@ sandbox, use `test.salesforce.com` instead of `login.salesforce.com`), and choos
 https://login.salesforce.com/packaging/installPackage.apexp?p0=04tgK000000fqAjQAI
 ```
 
-This is a beta version: Salesforce installs it in sandboxes, scratch orgs and
-Developer Edition orgs, not in production, until a released version is
-promoted.
+This is a beta version: it installs in Developer Edition orgs, sandboxes and
+scratch orgs, not in production.
 
 **From source** (Salesforce CLI):
 
@@ -133,6 +132,25 @@ Then, in the org (the Setup page's **Getting started** checklist tracks these):
 the auto-close job are kept. Deploying from source instead, use
 `scripts/deploy.mjs`: Salesforce does not deploy Apex while a scheduled job is
 pending, and the script pauses and resumes the auto-close job for you.
+
+**Changes in 0.1.0-31 to check when upgrading:**
+
+- **Only the AgentLedger Tamper Testing permission set allows editing entries.**
+  Installing "for Admins Only" gives the System Administrator profile the
+  permission inside it; earlier versions let every admin edit entries through
+  that grant. AgentLedger now ignores it and requires the permission set, which
+  the Setup page counts.
+- **Page layouts ship with the package** for Agent Runs, Agent Run Entries and
+  Agent Instructions Snapshots, with every field read-only. The upgrade
+  replaces the layouts Salesforce generated at install. **view instructions**
+  on a run now opens the instructions in a dialog.
+- **Update and Create Record (AgentLedger) refuse picklist values the field
+  does not offer** (for example Stage "Banana"), and list the valid ones.
+  Values can be given by API value or label.
+- **Check history names logged fields that are not tracked** ("Not tracked, so
+  not checked: Stage").
+- Users without an AgentLedger permission set see a plain message on record
+  pages, and the Agent Activity tab says which runs it lists for non-admins.
 
 **Changes in 0.1.0-27 to 0.1.0-30 to check when upgrading:**
 

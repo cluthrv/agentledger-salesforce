@@ -44,9 +44,10 @@ Version** and activate that version.
 
 ### 3. Settings and instructions
 
-On **AgentLedger Setup → Agents → Edit**: whether to record the agent, its mode,
-what to do if a change cannot be logged, and its policy reference and policy
-text. Click **Save agent settings**.
+On **AgentLedger Setup → Agents → Edit**: the agent's mode, what to do if a
+change cannot be logged, and its policy reference and policy text. (Only the
+org-wide switch turns AgentLedger off; to keep an agent out of the log, do not
+give it the AgentLedger actions.) Click **Save agent settings**.
 
 The panel then shows **Instructions for this agent**, built from those settings.
 Click **Copy instructions** and add them to the subagent, next to its own
@@ -169,9 +170,12 @@ and one record per agent. Custom metadata, so settings deploy between orgs.
   exported. `node scripts/check-export.mjs <org> [run names]` exports runs from
   an org and verifies them with the published npm library.
 - **Protection:** triggers block creating, editing or deleting ledger records
-  outside AgentLedger. For testing tamper detection, the **AgentLedger Tamper
-  Testing** permission set allows editing entries; verification still detects
-  every edit. Do not assign it in production.
+  outside AgentLedger. For testing tamper detection, users assigned the
+  **AgentLedger Tamper Testing** permission set may edit entries; verification
+  still detects every edit. Do not assign it in production. Installing "for
+  Admins Only" also gives the System Administrator profile the permission
+  inside it (AgentLedger_Allow_Entry_Edits); AgentLedger ignores that grant and
+  requires the permission set itself, which the Setup page counts.
 
 ## Access
 
@@ -191,7 +195,7 @@ ask the agent to repeat sensitive values in it.
 | Permission set | For |
 | --- | --- |
 | AgentLedger Admin | Admins: every run (read-only), the AgentLedger app and Setup page |
-| AgentLedger User | People who use agents or own records: the timeline, Verify, the actions |
+| AgentLedger User | People who use agents or own records: the timeline, Verify, the actions. The Agent Activity tab lists only runs they own; every run on a record they can open is on that record's card |
 | AgentLedger Agent | The user a service agent runs as: the actions |
 | AgentLedger Tamper Testing | Testing only |
 
@@ -244,8 +248,9 @@ on the records it touched, while it ran. Each is matched, oldest first, to a
 logged change of its own for the same record and field, so a field changed
 twice needs two logged changes; any the log does not have are listed. Records
 the viewer cannot read are not checked, and the result says how many. This does not rely on AgentLedger's capture. It
-covers fields with Field History Tracking turned on; objects without field
-history are named. A person's own edit during the run is listed too, for the
+covers fields with Field History Tracking turned on: logged fields that are not
+tracked are named ("Not tracked, so not checked: Stage"), and so are objects
+without field history. A person's own edit during the run is listed too, for the
 reviewer to judge.
 
 ## Limits
