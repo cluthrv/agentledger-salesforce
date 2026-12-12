@@ -375,7 +375,8 @@ export default class AgentLedgerSetup extends NavigationMixin(LightningElement) 
         try {
             const h = await setAutoClose({ enabled: event.target.checked });
             this.data = { ...this.data, health: h };
-            this.toast('Auto-close ' + (h.autoCloseScheduled ? 'on' : 'off'), '', 'success');
+            this.toast('Auto-close ' + (h.autoCloseScheduled ? 'on' : 'off'),
+                h.autoCloseScheduled ? 'Checked every hour: runs an agent leaves open are closed after the auto-close time.' : 'Runs an agent leaves open now stay open.', 'success');
         } catch (e) {
             this.toast('Could not change auto-close', reduceError(e), 'error');
         }
@@ -496,7 +497,7 @@ export default class AgentLedgerSetup extends NavigationMixin(LightningElement) 
     }
 
     toast(title, message, variant) {
-        this.dispatchEvent(new ShowToastEvent({ title, message, variant }));
+        this.dispatchEvent(new ShowToastEvent(message ? { title, message, variant } : { title, variant }));
     }
 }
 

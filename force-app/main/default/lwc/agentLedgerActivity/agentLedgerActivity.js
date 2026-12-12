@@ -1,5 +1,6 @@
 import { LightningElement } from 'lwc';
 import getRuns from '@salesforce/apex/AgentLedgerActivityController.getRuns';
+import seesAllRuns from '@salesforce/apex/AgentLedgerActivityController.seesAllRuns';
 
 const COLUMNS = [
     { label: 'Run', fieldName: 'runUrl', type: 'url', typeAttributes: { label: { fieldName: 'name' } }, initialWidth: 110 },
@@ -43,8 +44,17 @@ export default class AgentLedgerActivity extends LightningElement {
     isLoading = false;
     error;
 
+    showOwnRunsNote = false;
+
     connectedCallback() {
         this.load();
+        seesAllRuns()
+            .then((all) => {
+                this.showOwnRunsNote = !all;
+            })
+            .catch(() => {
+                this.showOwnRunsNote = true;
+            });
     }
 
     get count() {

@@ -128,6 +128,35 @@ private class AgentLedgerUiTest {
     }
 
     @isTest
+    static void theActivityPageSaysWhoSeesEveryRun() {
+        System.runAs(AgentLedgerTestUsers.ledgerAdmin('alseeall')) {
+            System.assert(AgentLedgerActivityController.seesAllRuns(), 'View All on Agent Runs sees every run');
+        }
+    }
+
+    @isTest
+    static void viewInstructionsShowsTheSnapshotText() {
+        Agent_Instructions_Snapshot__c snap = new Agent_Instructions_Snapshot__c(Instructions_Hash__c = 'abc',
+            Agent_Name__c = 'Sales_Agent', Agent_Version__c = 'v2', Content__c = 'Qualify opportunities.');
+        AgentLedgerGuard.beginLedgerWrite();
+        insert snap;
+        AgentLedgerGuard.endLedgerWrite();
+
+        AgentLedgerTimelineController.InstructionsView v = AgentLedgerTimelineController.getInstructions(snap.Id);
+        System.assertEquals('Qualify opportunities.', v.content);
+        System.assertEquals('Sales_Agent', v.agent);
+        System.assertEquals('v2', v.agentVersion);
+
+        Id missing = Id.valueOf(Agent_Instructions_Snapshot__c.SObjectType.getDescribe().getKeyPrefix() + '000000000000');
+        try {
+            AgentLedgerTimelineController.getInstructions(missing);
+            System.assert(false, 'a missing snapshot is refused');
+        } catch (AuraHandledException e) {
+            System.assert(true);
+        }
+    }
+
+    @isTest
     static void theActivityPageFilters() {
         settings('Tamper_Evident');
         Case c = newCase();

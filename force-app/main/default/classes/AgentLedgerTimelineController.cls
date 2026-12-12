@@ -185,6 +185,42 @@ public without sharing class AgentLedgerTimelineController {
         return timeline;
     }
 
+    public class InstructionsView {
+        @AuraEnabled public String agent;
+        @AuraEnabled public String agentVersion;
+        @AuraEnabled public DateTime capturedAt;
+        @AuraEnabled public String instructionsHash;
+        @AuraEnabled public String content;
+    }
+
+    /**
+     * The instructions an agent ran under, for "view instructions" on the
+     * timeline. Read in user mode, so object, field and sharing access apply.
+     */
+    @AuraEnabled
+    public static InstructionsView getInstructions(Id snapshotId) {
+        List<Agent_Instructions_Snapshot__c> rows = new List<Agent_Instructions_Snapshot__c>();
+        try {
+            rows = [
+                SELECT Agent_Name__c, Agent_Version__c, Captured_At__c, Instructions_Hash__c, Content__c
+                FROM Agent_Instructions_Snapshot__c WHERE Id = :snapshotId
+                WITH USER_MODE LIMIT 1
+            ];
+        } catch (QueryException e) {
+            rows.clear(); // no access to the object or one of its fields
+        }
+        if (rows.isEmpty()) {
+            throw new AuraHandledException('These instructions were not found, or you do not have access to them.');
+        }
+        InstructionsView v = new InstructionsView();
+        v.agent = rows[0].Agent_Name__c;
+        v.agentVersion = rows[0].Agent_Version__c;
+        v.capturedAt = rows[0].Captured_At__c;
+        v.instructionsHash = rows[0].Instructions_Hash__c;
+        v.content = rows[0].Content__c;
+        return v;
+    }
+
     /** Verify a run from the record page; returns the run with its new result. */
     @AuraEnabled
     public static RunView verifyRun(Id runId) {

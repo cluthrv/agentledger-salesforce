@@ -12,6 +12,10 @@
             <template lwc:if={error}>
                 <p class="slds-text-color_error slds-m-top_small">{error}</p>
             </template>
+            <template lwc:if={showOwnRunsNote}>
+                <p class="slds-text-body_small slds-m-top_small">This list shows only runs you own. To see what agents did on a record,
+                    open the record: its Agent Activity card shows every run on records you can open.</p>
+            </template>
             <p class="slds-text-body_small slds-text-color_weak slds-m-vertical_small">{count} runs, newest first</p>
         </div>
         <div class="table">

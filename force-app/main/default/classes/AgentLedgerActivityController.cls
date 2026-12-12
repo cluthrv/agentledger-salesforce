@@ -28,6 +28,28 @@ public with sharing class AgentLedgerActivityController {
     }
 
     /**
+     * Whether the running user sees every run here: View All on Agent Runs
+     * (AgentLedger Admin) or View All Data. Others see only runs they own, so
+     * the page tells them where to find the rest.
+     */
+    @AuraEnabled(cacheable=true)
+    public static Boolean seesAllRuns() {
+        Id me = UserInfo.getUserId();
+        try {
+            if ([SELECT COUNT() FROM PermissionSetAssignment
+                 WHERE AssigneeId = :me AND PermissionSet.PermissionsViewAllData = true] > 0) {
+                return true;
+            }
+            return [SELECT COUNT() FROM PermissionSetAssignment
+                    WHERE AssigneeId = :me AND PermissionSetId IN (
+                        SELECT ParentId FROM ObjectPermissions
+                        WHERE SobjectType = 'Agent_Audit_Session__c' AND PermissionsViewAllRecords = true)] > 0;
+        } catch (Exception e) {
+            return false; // cannot tell: show the note
+        }
+    }
+
+    /**
      * @param status    Active, Closed or Incomplete; blank for all
      * @param integrity Verified, Tampered or Not_Checked; blank for all
      * @param agent     part of an Agent Id; blank for all

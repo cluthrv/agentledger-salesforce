@@ -4,6 +4,9 @@ import getTimeline from '@salesforce/apex/AgentLedgerTimelineController.getTimel
 import verifyRun from '@salesforce/apex/AgentLedgerTimelineController.verifyRun';
 import exportRun from '@salesforce/apex/AgentLedgerEvidence.exportRun';
 import reconcileRun from '@salesforce/apex/AgentLedgerReconciliation.reconcileRun';
+import getInstructions from '@salesforce/apex/AgentLedgerTimelineController.getInstructions';
+
+const NO_ACCESS = 'Agent activity needs the AgentLedger User permission set. Ask your Salesforce admin.';
 
 const PAGE_SIZE = 10;
 
@@ -68,6 +71,8 @@ export default class RecordAuditTrail extends LightningElement {
     reconciling = new Set();
     reconciled = {};
     rawRuns = [];
+    instructions;
+    instructionsLoading = false;
 
     connectedCallback() {
         this.load();
@@ -89,9 +94,43 @@ export default class RecordAuditTrail extends LightningElement {
             this.hasMore = result.hasMore;
             this.buildView();
         } catch (error) {
-            this.loadError = reduceError(error);
+            const message = reduceError(error);
+            this.loadError = /access to the Apex class/i.test(message)
+                ? NO_ACCESS : 'Could not load agent activity: ' + message;
         } finally {
             this.isLoading = false;
+        }
+    }
+
+    // "view instructions": show the snapshot in a dialog, read with the user's access.
+    async handleViewInstructions(event) {
+        event.preventDefault();
+        const snapshotId = event.currentTarget.dataset.snapshotId;
+        this.instructionsLoading = true;
+        this.instructions = { title: 'Agent instructions', content: '' };
+        try {
+            const v = await getInstructions({ snapshotId });
+            this.instructions = {
+                title: 'Instructions: ' + (v.agent || 'agent') + (v.agentVersion ? ' ' + v.agentVersion : ''),
+                capturedAt: v.capturedAt,
+                hash: v.instructionsHash,
+                content: v.content || '(No instructions text was captured.)'
+            };
+        } catch (error) {
+            this.instructions = undefined;
+            this.dispatchEvent(new ShowToastEvent({ title: 'Could not show instructions', message: reduceError(error), variant: 'error' }));
+        } finally {
+            this.instructionsLoading = false;
+        }
+    }
+
+    handleCloseInstructions() {
+        this.instructions = undefined;
+    }
+
+    handleModalKey(event) {
+        if (event.key === 'Escape') {
+            this.handleCloseInstructions();
         }
     }
 
@@ -212,8 +251,8 @@ export default class RecordAuditTrail extends LightningElement {
                 stepsLabel: r.entryCount === 1 ? '1 step' : r.entryCount + ' steps',
                 otherRecord: !r.aboutThisRecord,
                 hasActedUnder: !!(r.agentVersion || r.policyReference),
-                snapshotUrl: r.instructionsSnapshotId
-                    ? '/lightning/r/Agent_Instructions_Snapshot__c/' + r.instructionsSnapshotId + '/view' : null,
+                policyPrefix: r.agentVersion ? ' · policy ' : 'policy ',
+                hasSnapshot: !!r.instructionsSnapshotId,
                 runUrl: '/lightning/r/Agent_Audit_Session__c/' + r.runId + '/view',
                 entries: (r.entries || []).map((e) => {
                     const outcome = OUTCOME[validationOutcome(e)];
@@ -255,7 +294,7 @@ function downloadJson(json, fileName) {
     try {
         objectUrl = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
         link.href = objectUrl;
-    } catch (e) {
+    } catch {
         link.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(json);
     }
     link.click();

@@ -5,7 +5,7 @@
 
         <div class="slds-p-horizontal_medium">
             <template lwc:if={loadError}>
-                <p class="slds-text-color_error">Could not load agent activity: {loadError}</p>
+                <p class="slds-text-color_error">{loadError}</p>
             </template>
 
             <template lwc:if={isEmpty}>
@@ -40,8 +40,9 @@
                                 <div class="slds-text-body_small slds-m-top_xx-small acted-under">
                                     <span>Acted under </span>
                                     <template lwc:if={run.agentVersion}><strong>{run.agentVersion}</strong></template>
-                                    <template lwc:if={run.policyReference}><span> · policy </span><strong>{run.policyReference}</strong></template>
-                                    <template lwc:if={run.snapshotUrl}><span> · </span><a href={run.snapshotUrl}>view instructions</a></template>
+                                    <template lwc:if={run.policyReference}><span>{run.policyPrefix}</span><strong>{run.policyReference}</strong></template>
+                                    <template lwc:if={run.hasSnapshot}><span> · </span><a href="#" data-snapshot-id={run.instructionsSnapshotId}
+                                        onclick={handleViewInstructions}>view instructions</a></template>
                                 </div>
                             </template>
                             <template lwc:if={run.otherRecord}>
@@ -160,5 +161,38 @@
                 <div class="spinner-holder"><lightning-spinner size="small" alternative-text="Loading"></lightning-spinner></div>
             </template>
         </div>
+
+        <template lwc:if={instructions}>
+            <section role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="al-instructions-title"
+                class="slds-modal slds-fade-in-open" onkeydown={handleModalKey}>
+                <div class="slds-modal__container">
+                    <lightning-button-icon class="slds-modal__close" icon-name="utility:close" variant="bare-inverse"
+                        size="large" alternative-text="Close" onclick={handleCloseInstructions}></lightning-button-icon>
+                    <div class="slds-modal__header">
+                        <h2 id="al-instructions-title" class="slds-modal__title slds-hyphenate">{instructions.title}</h2>
+                        <template lwc:if={instructions.capturedAt}>
+                            <p class="slds-text-body_small slds-text-color_weak slds-m-top_xx-small">
+                                <span>Captured </span>
+                                <lightning-formatted-date-time value={instructions.capturedAt} year="numeric" month="short"
+                                    day="numeric" hour="2-digit" minute="2-digit"></lightning-formatted-date-time>
+                            </p>
+                        </template>
+                    </div>
+                    <div class="slds-modal__content slds-p-around_medium">
+                        <template lwc:if={instructionsLoading}>
+                            <div class="spinner-holder"><lightning-spinner size="small" alternative-text="Loading"></lightning-spinner></div>
+                        </template>
+                        <p class="pre">{instructions.content}</p>
+                        <template lwc:if={instructions.hash}>
+                            <p class="slds-text-body_small slds-text-color_weak slds-m-top_small">Fingerprint <span class="hash">{instructions.hash}</span></p>
+                        </template>
+                    </div>
+                    <div class="slds-modal__footer">
+                        <lightning-button label="Close" onclick={handleCloseInstructions}></lightning-button>
+                    </div>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open" role="presentation"></div>
+        </template>
     </lightning-card>
 </template>
