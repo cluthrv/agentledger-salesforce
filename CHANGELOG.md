@@ -1,4 +1,4 @@
-﻿# Changelog
+# Changelog
 
 What changed in each version of AgentLedger for Agentforce, and what to check
 after upgrading, newest first. Install or upgrade from the link in the
