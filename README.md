@@ -121,12 +121,12 @@ They complement each other: use both.
 Requires Agentforce in the org. No org to try it in? Sign up for a free
 [Developer Edition with Agentforce](https://www.salesforce.com/form/developer-signup/?d=pb).
 
-**Package.** Install the latest version, 0.1.0-30, from this link (for a
+**Package.** Install the latest version, 0.1.0-33, from this link (for a
 sandbox, use `test.salesforce.com` instead of `login.salesforce.com`), and choose
 **Install for Admins Only**:
 
 ```text
-https://login.salesforce.com/packaging/installPackage.apexp?p0=04tgK000000fqAjQAI
+https://login.salesforce.com/packaging/installPackage.apexp?p0=04tgK000000fqaXQAQ
 ```
 
 This is a beta version: it installs in Developer Edition orgs, sandboxes and
