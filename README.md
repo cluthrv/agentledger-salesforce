@@ -38,7 +38,7 @@ Open source (MIT), native to Salesforce, no external services.
 
 ```text
 Agent runs ──► Get / Update / Create Record (AgentLedger) ──► change + log entry, one transaction
-           └─► Record Agent Action ──────────────────────────► decisions, recommendations, reasoning
+           └─► Record Agent Action (AgentLedger) ──────────────────────────► decisions, recommendations, reasoning
 
 Each entry: summary · reasoning · field changes · how it was captured · agent version · policy
             └─ hashed (SHA-256, canonical JSON) and chained to the entry before it

@@ -62,7 +62,7 @@ public with sharing class RecordAgentActionAction {
     };
 
     @InvocableMethod(
-        label='Record Agent Action'
+        label='Record Agent Action (AgentLedger)'
         description='For the agent itself, not a task to offer users: records one step the agent took (a check, a decision, a recommendation, an escalation) in the AgentLedger activity log.'
         category='AgentLedger'
     )

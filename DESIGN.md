@@ -150,7 +150,7 @@ Generic, object-agnostic replacements for the standard record actions:
   including fields set as a knock-on effect and changes automation makes to
   other watched records in the same transaction.
 - **Create Record (AgentLedger)**: creates a record, logs it.
-- **Record Agent Action**: the model-reported entries (decision,
+- **Record Agent Action (AgentLedger)**: the model-reported entries (decision,
   recommendation, validation, escalation and others).
 - **Seal AgentLedger Session**: closes the run.
 

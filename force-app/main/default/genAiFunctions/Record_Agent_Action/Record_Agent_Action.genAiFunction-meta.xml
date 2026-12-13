@@ -7,6 +7,6 @@
     <isConfirmationRequired>false</isConfirmationRequired>
     <isIncludeInProgressIndicator>true</isIncludeInProgressIndicator>
     <localDeveloperName>Record_Agent_Action</localDeveloperName>
-    <masterLabel>Record Agent Action</masterLabel>
+    <masterLabel>Record Agent Action (AgentLedger)</masterLabel>
     <progressIndicatorMessage>Recording Action Type...</progressIndicatorMessage>
 </GenAiFunction>

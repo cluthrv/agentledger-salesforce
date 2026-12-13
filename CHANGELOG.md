@@ -4,6 +4,19 @@ What changed in each version of AgentLedger for Agentforce, and what to check
 after upgrading, newest first. Install or upgrade from the link in the
 [README](README.md#install); settings, runs and the auto-close job are kept.
 
+## 0.1.0-34
+
+- **Record Agent Action is now "Record Agent Action (AgentLedger)",** so a
+  search for "AgentLedger" in the action library finds all five actions. Its
+  API name is unchanged: agents that already have it keep working, but show
+  the old name until you remove the action and add it again.
+- **The agent instructions work for agents with their own flow or Apex
+  actions.** They no longer say to change records ONLY through the AgentLedger
+  actions; they say never to use the standard Update Record or Create Record
+  actions, and ask the agent to log each run of its own record-changing actions
+  as a Tool Call step with its reasoning. Copy the instructions again from the
+  Setup page.
+
 ## 0.1.0-31 to 0.1.0-33
 
 - **Only the AgentLedger Tamper Testing permission set allows editing entries.**

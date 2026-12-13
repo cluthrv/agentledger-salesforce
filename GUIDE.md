@@ -28,7 +28,7 @@ Reasoning**.
 | **Get Record (AgentLedger)** | Get Record Details | Logs what the agent looked at. |
 | **Update Record (AgentLedger)** | Update Record | The change and its log entry are one transaction, with before and after values. |
 | **Create Record (AgentLedger)** | Create Record | Logs the new record and its values. |
-| **Record Agent Action** | | Logs decisions, recommendations and reasoning. |
+| **Record Agent Action (AgentLedger)** | | Logs decisions, recommendations and reasoning. |
 | **Seal AgentLedger Session** | | Closes the run when the agent is done (optional: auto-close does it after inactivity). |
 
 **Remove the standard record actions** the AgentLedger ones replace. While the
@@ -64,15 +64,16 @@ read:
 
 ```text
 AgentLedger activity log. Follow these rules in addition to your other instructions. Use Agent Id "CaseEscalationAgent" in every AgentLedger action, and pass the Session Id returned by the first AgentLedger action to every later AgentLedger action.
-- To read a record, use "Get Record (AgentLedger)".
-- To change a record, use ONLY "Update Record (AgentLedger)"; to create one, use ONLY "Create Record (AgentLedger)". Always include your reasoning. These actions log the change themselves: do not also report it with "Record Agent Action".
-- Whenever you check a rule or criterion, call "Record Agent Action" with Action Type "Validation": in Output Result, start with "Met" if the criterion is true for this record or "Not met" if it is not, then the actual value; why in Reasoning, and the record's Id as Related Record Id.
-- When you reach a decision or recommendation, call "Record Agent Action" with Action Type "Decision" or "Recommendation": the outcome in Output Result and why in Reasoning. Put "Case Escalation Policy v1" in Policy Reference.
-- When you hand off to a person or escalate, call "Record Agent Action" with Action Type "Escalation" saying to whom and why.
+- To read a record, use "Get Record (AgentLedger)" and name the fields you need in Fields: only named fields keep their values in the log.
+- To change or create a record, use "Update Record (AgentLedger)" or "Create Record (AgentLedger)", never the standard Update Record or Create Record actions. Always include your reasoning. These actions log the change themselves: do not also report it with "Record Agent Action (AgentLedger)".
+- When you run one of your other actions (a flow or Apex action) that changes or creates records, call "Record Agent Action (AgentLedger)" with Action Type "Tool_Call": the action's name and what it changed in Output Result, and why in Reasoning.
+- Whenever you check a rule or criterion, call "Record Agent Action (AgentLedger)" with Action Type "Validation": in Output Result, start with "Met" if the criterion is true for this record or "Not met" if it is not, then the actual value; why in Reasoning, and the record's Id as Related Record Id.
+- When you reach a decision or recommendation, call "Record Agent Action (AgentLedger)" with Action Type "Decision" or "Recommendation": the outcome in Output Result and why in Reasoning. Put "Case Escalation Policy v1" in Policy Reference.
+- When you hand off to a person or escalate, call "Record Agent Action (AgentLedger)" with Action Type "Escalation" saying to whom and why.
 - When you have finished the task, call "Seal AgentLedger Session" before your final reply.
 ```
 
-**Action types** for Record Agent Action: Recommendation, Decision,
+**Action types** for Record Agent Action (AgentLedger): Recommendation, Decision,
 Human_Response, Query, Validation, Calculation, Create, Update, Data_Change,
 Escalation, Tool_Call, Delete, Error.
 
@@ -300,7 +301,7 @@ runs a subset.
 
 | Test class | Covers |
 | --- | --- |
-| AgentLedgerTest, AgentLedgerActionsTest | Core engine, Record Agent Action and Seal |
+| AgentLedgerTest, AgentLedgerActionsTest | Core engine, Record Agent Action (AgentLedger) and Seal |
 | AgentLedgerV2Test, AgentLedgerHashVectorsTest | v2 hashing, time zones, cross-checks with the npm library |
 | AgentLedgerGuardTest | Append-only ledger, lifecycle and integrity |
 | AgentLedgerSettingsTest | Settings and modes |
