@@ -61,7 +61,7 @@ Includes the changes listed under 0.1.0-34 and 0.1.0-35, which were not released
 - **Page layouts ship with the package** for Agent Runs, Agent Run Entries and
   Agent Instructions Snapshots, with every field read-only. A new install gets
   them. An upgrade keeps the layouts the org already has. To add the fields,
-  edit each layout (Setup â†’ Object Manager â†’ the object â†’ Page Layouts), or,
+  edit each layout (Setup → Object Manager → the object → Page Layouts), or,
   from a clone of this repo, deploy the new ones: `sf project deploy start -o
   <org> --source-dir force-app/main/default/layouts`. **view instructions** on a run now opens
   the instructions in a dialog, grouped by subagent, whatever the layout.
@@ -89,7 +89,7 @@ Includes the changes listed under 0.1.0-34 and 0.1.0-35, which were not released
   (AgentLedger), for example "Stage" or "Close Date" as well as `StageName`.
   After upgrading, create a new version of each agent and activate it, so the
   agent sees the updated action descriptions.
-- **Copy the agent instructions again** (Setup page â†’ **Edit** â†’ **Copy
+- **Copy the agent instructions again** (Setup page → **Edit** → **Copy
   instructions**): they now ask the agent to name the fields it needs in Get
   Record (AgentLedger), so their values are kept.
 - **The Setup page says whether a save applied,** and shows Salesforce's reason
