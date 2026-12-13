@@ -1,12 +1,12 @@
-# Changelog
+﻿# Changelog
 
 What changed in each version of AgentLedger for Agentforce, and what to check
 after upgrading, newest first. Install or upgrade from the link in the
 [README](README.md#install); settings, runs and the auto-close job are kept.
 
-## 0.1.0-35
+## 0.1.0-36
 
-Includes the changes listed under 0.1.0-34, which was not released on its own.
+Includes the changes listed under 0.1.0-34 and 0.1.0-35, which were not released on their own.
 
 - **Agents can now seal their runs reliably.** Found on a classic Agent Builder
   agent:
@@ -61,7 +61,7 @@ Includes the changes listed under 0.1.0-34, which was not released on its own.
 - **Page layouts ship with the package** for Agent Runs, Agent Run Entries and
   Agent Instructions Snapshots, with every field read-only. A new install gets
   them. An upgrade keeps the layouts the org already has. To add the fields,
-  edit each layout (Setup → Object Manager → the object → Page Layouts), or,
+  edit each layout (Setup â†’ Object Manager â†’ the object â†’ Page Layouts), or,
   from a clone of this repo, deploy the new ones: `sf project deploy start -o
   <org> --source-dir force-app/main/default/layouts`. **view instructions** on a run now opens
   the instructions in a dialog, grouped by subagent, whatever the layout.
@@ -89,7 +89,7 @@ Includes the changes listed under 0.1.0-34, which was not released on its own.
   (AgentLedger), for example "Stage" or "Close Date" as well as `StageName`.
   After upgrading, create a new version of each agent and activate it, so the
   agent sees the updated action descriptions.
-- **Copy the agent instructions again** (Setup page → **Edit** → **Copy
+- **Copy the agent instructions again** (Setup page â†’ **Edit** â†’ **Copy
   instructions**): they now ask the agent to name the fields it needs in Get
   Record (AgentLedger), so their values are kept.
 - **The Setup page says whether a save applied,** and shows Salesforce's reason
