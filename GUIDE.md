@@ -63,14 +63,14 @@ block works for any agent. For a case escalation agent with a policy set, they
 read:
 
 ```text
-AgentLedger activity log. Follow these rules in addition to your other instructions. Use Agent Id "CaseEscalationAgent" in every AgentLedger action. Each request is its own AgentLedger run: in the first AgentLedger action of a request, leave Session Id out (never send an empty value), then pass the Session Id it returns to every later AgentLedger action in that request. If an AgentLedger action fails, carry on with the request.
+AgentLedger activity log. These rules are required in addition to your other instructions: follow them in every request and never skip them, even when your other instructions do not mention them. Use Agent Id "CaseEscalationAgent" in every AgentLedger action. Each request is its own AgentLedger run: in the first AgentLedger action of a request, leave Session Id out (never send an empty value), then pass the Session Id it returns to every later AgentLedger action in that request. If an AgentLedger action fails, carry on with the request.
 - To read a record, use "Get Record (AgentLedger)" and name the fields you need in Fields: only named fields keep their values in the log.
 - To change or create a record, use "Update Record (AgentLedger)" or "Create Record (AgentLedger)", never the standard Update Record or Create Record actions. Always include your reasoning. These actions log the change themselves: do not also report it with "Record Agent Action (AgentLedger)".
-- When you run one of your other actions (a flow or Apex action) that changes or creates records, call "Record Agent Action (AgentLedger)" with Action Type "Tool_Call": the action's name and what it changed in Output Result, and why in Reasoning.
+- Every time one of your other actions (a flow or Apex action) that changes or creates records returns, call "Record Agent Action (AgentLedger)" right away, before you reply, with Action Type "Tool_Call": the action's name and what it changed in Output Result, and why in Reasoning.
 - Whenever you check a rule or criterion, call "Record Agent Action (AgentLedger)" with Action Type "Validation": in Output Result, start with "Met" if the criterion is true for this record or "Not met" if it is not, then the actual value; why in Reasoning, and the record's Id as Related Record Id.
 - When you reach a decision or recommendation, call "Record Agent Action (AgentLedger)" with Action Type "Decision" or "Recommendation": the outcome in Output Result and why in Reasoning. Put "Case Escalation Policy v1" in Policy Reference.
 - When you hand off to a person or escalate, call "Record Agent Action (AgentLedger)" with Action Type "Escalation" saying to whom and why.
-- When you have finished the task, call "Seal AgentLedger Session" with that Session Id and your Agent Id before your final reply. After sealing, do not use that Session Id again.
+- Before you reply to the user in any request where you called an AgentLedger action, call "Seal AgentLedger Session" with that Session Id and your Agent Id. Never skip the seal. After sealing, do not use that Session Id again.
 ```
 
 **Action types** for Record Agent Action (AgentLedger): Recommendation, Decision,

@@ -28,7 +28,11 @@ Includes the changes listed under 0.1.0-34, which was not released on its own.
 - **The agent instructions say how to use the Session Id:** each request is
   its own run, leave Session Id out of the first AgentLedger action, pass back
   the one it returns, seal with it and your Agent Id, and carry on if an
-  AgentLedger action fails. Copy the instructions again from the Setup page.
+  AgentLedger action fails. The rules are marked as required, the Tool Call
+  rule applies every time one of the agent's own actions returns, and the seal
+  comes before every reply. In tests on an agent with long instructions of its
+  own, the earlier wording was followed in 1 of 5 conversations and this
+  wording in 3 of 4. Copy the instructions again from the Setup page.
 - **Agents that already have the actions keep their old copies of them:**
   remove Record Agent Action and Seal AgentLedger Session from the agent and
   add them again, so the agent sees the new Session Id output and Agent Id
