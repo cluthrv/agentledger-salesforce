@@ -88,6 +88,18 @@ job.
 
 **Limits:**
 
+- **Reported steps depend on the agent following its instructions.** The
+  agent's planner decides whether to call Record Agent Action and Seal, and it
+  sometimes skips them, more often when the agent has long instructions of its
+  own. In our tests, an agent like that logged 3 of 4 conversations with the
+  instructions from the Setup page. Nothing fails when a step is skipped: the
+  step is simply missing. An unsealed run is closed later and marked
+  **Incomplete**, or the same user's next request to that agent within the
+  auto-close time joins it. Record changes don't depend on the planner: the change
+  detector logs them on the objects below, **Recorded automatically**, even
+  when the agent calls no AgentLedger action. To make skips rarer, add a line
+  that names each of the agent's own actions
+  ([GUIDE.md](GUIDE.md#3-settings-and-instructions)).
 - **About 45 entries per Apex transaction** (each costs 2 SOQL queries).
   Agents call one action per transaction, so this matters only for code that
   logs many steps at once.

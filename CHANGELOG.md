@@ -4,9 +4,9 @@ What changed in each version of AgentLedger for Agentforce, and what to check
 after upgrading, newest first. Install or upgrade from the link in the
 [README](README.md#install); settings, runs and the auto-close job are kept.
 
-## 0.1.0-36
+## 0.1.0-37
 
-Includes the changes listed under 0.1.0-34 and 0.1.0-35, which were not released on their own.
+Includes the changes listed under 0.1.0-34, which was not released on its own.
 
 - **Agents can now seal their runs reliably.** Found on a classic Agent Builder
   agent:
@@ -30,9 +30,11 @@ Includes the changes listed under 0.1.0-34 and 0.1.0-35, which were not released
   the one it returns, seal with it and your Agent Id, and carry on if an
   AgentLedger action fails. The rules are marked as required, the Tool Call
   rule applies every time one of the agent's own actions returns, and the seal
-  comes before every reply. In tests on an agent with long instructions of its
-  own, the earlier wording was followed in 1 of 5 conversations and this
-  wording in 3 of 4. Copy the instructions again from the Setup page.
+  comes before every reply. The agent is told not to mention AgentLedger
+  actions or their results to the user, so a failed seal no longer shows up in
+  its reply. In tests on an agent with long instructions of its own, the
+  earlier wording was followed in 1 of 5 conversations and this wording in 3
+  of 4. Copy the instructions again from the Setup page.
 - **Agents that already have the actions keep their old copies of them:**
   remove Record Agent Action and Seal AgentLedger Session from the agent and
   add them again, so the agent sees the new Session Id output and Agent Id

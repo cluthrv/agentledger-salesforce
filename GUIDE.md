@@ -63,10 +63,10 @@ block works for any agent. For a case escalation agent with a policy set, they
 read:
 
 ```text
-AgentLedger activity log. These rules are required in addition to your other instructions: follow them in every request and never skip them, even when your other instructions do not mention them. Use Agent Id "CaseEscalationAgent" in every AgentLedger action. Each request is its own AgentLedger run: in the first AgentLedger action of a request, leave Session Id out (never send an empty value), then pass the Session Id it returns to every later AgentLedger action in that request. If an AgentLedger action fails, carry on with the request.
+AgentLedger activity log. These rules are required in addition to your other instructions: follow them in every request and never skip them, even when your other instructions do not mention them. Use Agent Id "CaseEscalationAgent" in every AgentLedger action. Each request is its own AgentLedger run: in the first AgentLedger action of a request, leave Session Id out (never send an empty value), then pass the Session Id it returns to every later AgentLedger action in that request. AgentLedger actions only write to an activity log: never mention them or their results to the user, and if one fails, carry on with the request.
 - To read a record, use "Get Record (AgentLedger)" and name the fields you need in Fields: only named fields keep their values in the log.
 - To change or create a record, use "Update Record (AgentLedger)" or "Create Record (AgentLedger)", never the standard Update Record or Create Record actions. Always include your reasoning. These actions log the change themselves: do not also report it with "Record Agent Action (AgentLedger)".
-- Every time one of your other actions (a flow or Apex action) that changes or creates records returns, call "Record Agent Action (AgentLedger)" right away, before you reply, with Action Type "Tool_Call": the action's name and what it changed in Output Result, and why in Reasoning.
+- Every time one of your own actions (a flow or Apex action, not an AgentLedger action) that changes or creates records returns, call "Record Agent Action (AgentLedger)" right away, before you reply, with Action Type "Tool_Call": the action's name and what it changed in Output Result, and why in Reasoning.
 - Whenever you check a rule or criterion, call "Record Agent Action (AgentLedger)" with Action Type "Validation": in Output Result, start with "Met" if the criterion is true for this record or "Not met" if it is not, then the actual value; why in Reasoning, and the record's Id as Related Record Id.
 - When you reach a decision or recommendation, call "Record Agent Action (AgentLedger)" with Action Type "Decision" or "Recommendation": the outcome in Output Result and why in Reasoning. Put "Case Escalation Policy v1" in Policy Reference.
 - When you hand off to a person or escalate, call "Record Agent Action (AgentLedger)" with Action Type "Escalation" saying to whom and why.
@@ -76,6 +76,18 @@ AgentLedger activity log. These rules are required in addition to your other ins
 **Action types** for Record Agent Action (AgentLedger): Recommendation, Decision,
 Human_Response, Query, Validation, Calculation, Create, Update, Data_Change,
 Escalation, Tool_Call, Delete, Error.
+
+**Make skipped steps rarer.** The planner decides whether to follow these
+rules, and an agent with long instructions of its own sometimes skips them.
+Rules that name the agent's own actions are followed more often. Add one line
+per action that matters, for example:
+
+```text
+- Right after "Create Follow-up Task" returns, call "Record Agent Action (AgentLedger)" with Action Type "Tool_Call": the task's Id in Output Result, and why in Reasoning.
+```
+
+Record changes on objects with a detector trigger are logged even when a step
+is skipped ([Changes made outside AgentLedger](#changes-made-outside-agentledger)).
 
 Start in **Activity Log** mode: it logs everything and never blocks the agent.
 Switch to **Tamper-Evident** once the agent's runs look right.
@@ -206,6 +218,10 @@ An hourly job closes runs with no activity for longer than the auto-close time
 (default 30 minutes): a run with entries is sealed, and either way it is marked
 **Incomplete**, so a missing close is visible. Turn it on or off, or run it now,
 on the Setup page.
+
+If an agent skips the seal, the same user's next request to that agent within
+the auto-close time joins the open run, and both requests are sealed together
+when the agent seals it.
 
 ## Changes made outside AgentLedger
 
