@@ -4,6 +4,36 @@ What changed in each version of AgentLedger for Agentforce, and what to check
 after upgrading, newest first. Install or upgrade from the link in the
 [README](README.md#install); settings, runs and the auto-close job are kept.
 
+## 0.1.0-35
+
+Includes the changes listed under 0.1.0-34, which was not released on its own.
+
+- **Agents can now seal their runs reliably.** Found on a classic Agent Builder
+  agent:
+  - Record Agent Action did not return a Session Id, so an agent that used only
+    Record Agent Action and Seal had nothing to pass to Seal. It passed the
+    entry's Id, nothing was sealed, and the run stayed open until auto-close
+    marked it Incomplete.
+  - Record Agent Action now returns the Session Id of the run it recorded into.
+  - Seal takes an optional Agent Id. When the Session Id is missing or already
+    sealed, the agent's open run is sealed instead.
+  - Sealing a run that is already sealed now succeeds and changes nothing.
+  - A Session Id that is not a run, with no open run to fall back on, fails
+    with an error that says what to pass.
+- **An empty or invented Session Id no longer breaks an action.** Planners
+  sometimes send an empty value for an optional input. Salesforce rejected it
+  before AgentLedger's code ran, and the agent abandoned the user's request.
+  Session Id inputs are now text: blank counts as missing, and anything that is
+  not a run goes to the agent's open run, with a note in the entry.
+- **The agent instructions say how to use the Session Id:** each request is
+  its own run, leave Session Id out of the first AgentLedger action, pass back
+  the one it returns, seal with it and your Agent Id, and carry on if an
+  AgentLedger action fails. Copy the instructions again from the Setup page.
+- **Agents that already have the actions keep their old copies of them:**
+  remove Record Agent Action and Seal AgentLedger Session from the agent and
+  add them again, so the agent sees the new Session Id output and Agent Id
+  input.
+
 ## 0.1.0-34
 
 - **Record Agent Action is now "Record Agent Action (AgentLedger)",** so a

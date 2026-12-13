@@ -19,8 +19,8 @@ public with sharing class GetRecordAgentLedgerAction {
         @InvocableVariable(label='Reasoning' description='Optional. Why the agent is looking at this record.' required=false)
         public String reasoning;
 
-        @InvocableVariable(label='Session Id' description='Optional. The run to log into; the agent\'s open run is used when blank.' required=false)
-        public Id sessionId;
+        @InvocableVariable(label='Session Id' description='Optional. The Session Id returned by an earlier AgentLedger action. When blank, sealed or not a run of this agent, the agent\'s open run is used, or a new one is started.' required=false)
+        public String sessionId;
     }
 
     public class Result {

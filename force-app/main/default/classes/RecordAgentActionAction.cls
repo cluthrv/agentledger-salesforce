@@ -13,8 +13,8 @@
 public with sharing class RecordAgentActionAction {
 
     public class Request {
-        @InvocableVariable(label='Session Id' description='Optional. The run to record into, as returned by an earlier AgentLedger action. When blank or not an open run of this agent, the open run of this agent is used, or a new one is started.' required=false)
-        public Id sessionId;
+        @InvocableVariable(label='Session Id' description='Optional. The Session Id returned by an earlier AgentLedger action. When blank, sealed or not a run of this agent, the agent\'s open run is used, or a new one is started.' required=false)
+        public String sessionId;
 
         @InvocableVariable(label='Related Record Id' description='Optional. The record this step is about, used to find or start the run when no Session Id is given.' required=false)
         public String relatedRecordId;
@@ -39,6 +39,9 @@ public with sharing class RecordAgentActionAction {
     }
 
     public class Result {
+        @InvocableVariable(label='Session Id' description='The run this step was recorded in. Pass it to later AgentLedger actions and to Seal AgentLedger Session.')
+        public Id sessionId;
+
         @InvocableVariable(label='Audit Record Id')
         public Id auditRecordId;
 
@@ -112,6 +115,7 @@ public with sharing class RecordAgentActionAction {
                 entry.targetRecordId = req.relatedRecordId;
                 Agent_Audit_Record__c record = AgentAuditRecorder.recordEntry(runId, entry);
 
+                res.sessionId      = runId;
                 res.auditRecordId  = record.Id;
                 res.recordHash     = record.Record_Hash__c;
                 res.sequenceNumber = Integer.valueOf(record.Sequence_Number__c);

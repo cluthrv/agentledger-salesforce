@@ -1,11 +1,17 @@
 {
-  "required" : [ "sessionId" ],
   "unevaluatedProperties" : false,
   "properties" : {
     "sessionId" : {
       "title" : "Session Id",
-      "description" : "The Session Id returned by an earlier AgentLedger action in this run.",
-      "lightning:type" : "lightning__recordIdType",
+      "description" : "The Session Id returned by an earlier AgentLedger action in this request.",
+      "lightning:type" : "lightning__textType",
+      "lightning:isPII" : false,
+      "copilotAction:isUserInput" : false
+    },
+    "agentId" : {
+      "title" : "Agent Id",
+      "description" : "Your Agent Id, the same as in your other AgentLedger actions. If the Session Id is missing or already sealed, your open run is sealed instead.",
+      "lightning:type" : "lightning__textType",
       "lightning:isPII" : false,
       "copilotAction:isUserInput" : false
     }

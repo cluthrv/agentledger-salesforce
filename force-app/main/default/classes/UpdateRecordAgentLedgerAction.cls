@@ -31,8 +31,8 @@ public with sharing class UpdateRecordAgentLedgerAction {
         @InvocableVariable(label='Summary' description='Optional one-line headline for the log. Generated from the change when blank.' required=false)
         public String summary;
 
-        @InvocableVariable(label='Session Id' description='Optional. The run to log into; the agent\'s open run is used when blank.' required=false)
-        public Id sessionId;
+        @InvocableVariable(label='Session Id' description='Optional. The Session Id returned by an earlier AgentLedger action. When blank, sealed or not a run of this agent, the agent\'s open run is used, or a new one is started.' required=false)
+        public String sessionId;
     }
 
     public class Result {

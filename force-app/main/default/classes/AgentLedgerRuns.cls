@@ -44,12 +44,52 @@ public with sharing class AgentLedgerRuns {
     }
 
     /**
+     * The agent's most recent open run for the current user, or null when it
+     * has none (or AgentLedger is turned off). Never starts a run.
+     */
+    public static Id findOpen(String agentId) {
+        if (String.isBlank(agentId) || !AgentLedgerSettings.orgDefault().enabled) {
+            return null;
+        }
+        AgentLedgerSettings.Resolved settings = AgentLedgerSettings.forAgent(agentId);
+        DateTime activeSince = DateTime.now().addMinutes(-settings.autoCloseMinutes);
+        Id me = UserInfo.getUserId();
+        List<Agent_Audit_Session__c> open = [SELECT Id FROM Agent_Audit_Session__c
+            WHERE Status__c = :AgentAuditRecorder.STATUS_ACTIVE AND Agent_Id__c = :agentId.trim()
+              AND Started_By__c = :me AND Last_Activity__c >= :activeSince
+            ORDER BY Last_Activity__c DESC LIMIT 1];
+        return open.isEmpty() ? null : open[0].Id;
+    }
+
+    /**
+     * A Session Id as the agent sent it: the run's record Id, or null when it
+     * is blank or is not the Id of an AgentLedger run. Planners sometimes send
+     * an empty string or an invented value for an optional input; those are
+     * treated as "no Session Id", never as an error.
+     */
+    public static Id runIdOrNull(String value) {
+        if (String.isBlank(value)) {
+            return null;
+        }
+        try {
+            Id candidate = Id.valueOf(value.trim());
+            return candidate.getSObjectType() == Agent_Audit_Session__c.SObjectType ? candidate : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
      * The given Session Id when it is an open run of the same agent, started by
      * the current user; otherwise the agent's open run, as when no Session Id
      * is given. A Session Id never lets one agent write into another's run.
      */
-    public static Id resolve(Id sessionId, String agentId, String relatedRecordId) {
+    public static Id resolve(String sessionText, String agentId, String relatedRecordId) {
         refuseReserved(agentId);
+        if (String.isBlank(sessionText)) {
+            return findOrStart(agentId, relatedRecordId);
+        }
+        Id sessionId = runIdOrNull(sessionText);
         if (sessionId != null) {
             String key = sessionId + '|' + (agentId == null ? '' : agentId.trim().toLowerCase());
             Boolean usable = usableRuns.get(key);
@@ -65,26 +105,26 @@ public with sharing class AgentLedgerRuns {
             if (usable) {
                 return sessionId;
             }
-            // Not usable: the step goes to the agent's open run, and its entry says so.
-            Id runId = findOrStart(agentId, relatedRecordId);
-            if (runId != null) {
-                rejectedSessions.put(runId, sessionId);
-            }
-            return runId;
         }
-        return findOrStart(agentId, relatedRecordId);
+        // Not usable (sealed, another agent's, someone else's, or not a run
+        // Id at all): the step goes to the agent's open run, and its entry says so.
+        Id runId = findOrStart(agentId, relatedRecordId);
+        if (runId != null) {
+            rejectedSessions.put(runId, sessionText.trim().left(40));
+        }
+        return runId;
     }
 
-    private static Map<Id, Id> rejectedSessions = new Map<Id, Id>();
+    private static Map<Id, String> rejectedSessions = new Map<Id, String>();
 
     /**
      * A note for the next entry in this run when the agent passed a Session Id
      * that could not be used, or null. Taken once.
      */
     public static String takeRejectedNote(Id runId) {
-        Id rejected = rejectedSessions.remove(runId);
+        String rejected = rejectedSessions.remove(runId);
         return rejected == null ? null
-            : 'Session Id ' + rejected + ' was given but is not an open run of this agent started by this user, so this step was recorded here.';
+            : 'Session Id ' + rejected + ' was given but is not an open run of this agent started by this user (it may already be sealed), so this step was recorded here.';
     }
 
     private static Map<String, Boolean> usableRuns = new Map<String, Boolean>();

@@ -478,7 +478,7 @@ public with sharing class AgentLedgerRecordSupport {
 
     /** What an action that failed was asked to do, for its Error entry. */
     public class Failure {
-        public Id sessionId;
+        public String sessionId;
         public String agentId;
         public String recordId;
         public String objectName;
