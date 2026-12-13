@@ -62,6 +62,53 @@ public with sharing class AgentLedgerRuns {
     }
 
     /**
+     * What one step may need, with a margin. Recording a step costs about 2
+     * queries and 2 DML statements, reading a record about 5 queries; Create and Update Record cost about 5 of
+     * each before the org's own triggers and flows on the record, so they keep
+     * a larger reserve.
+     */
+    public static final Integer NOTE_QUERIES = 4;
+    public static final Integer NOTE_DML = 4;
+    public static final Integer READ_QUERIES = 8;
+    public static final Integer READ_DML = 6;
+    public static final Integer CHANGE_QUERIES = 15;
+    public static final Integer CHANGE_DML = 10;
+    @TestVisible private static Integer stepCpuMs = 2000;
+
+    public static final String NO_ROOM = 'Not done: this transaction has no room left for another AgentLedger step '
+        + '(Salesforce limits). Send fewer AgentLedger requests at once, for example from a Flow that runs on many records.';
+
+    /**
+     * Whether this transaction has room for one more AgentLedger step. A Flow
+     * that runs on many records sends one request per record in a single call;
+     * once room runs out, the remaining requests are refused one by one, so a
+     * bulk save never fails on a limit AgentLedger hit.
+     */
+    public static Boolean roomForStep(Integer queries, Integer dml) {
+        return roomForStep(queries, dml, false);
+    }
+
+    /**
+     * What a call with many requests (a Flow running on many records) leaves
+     * free for the org's own triggers and flows later in the same save.
+     */
+    public static final Integer BULK_HEADROOM_QUERIES = 30;
+    public static final Integer BULK_HEADROOM_DML = 30;
+
+    /**
+     * Room for one more step. For a call with many requests, AgentLedger also
+     * stops while the org's own automation still has headroom, so the save
+     * never fails on a limit AgentLedger used up.
+     */
+    public static Boolean roomForStep(Integer queries, Integer dml, Boolean manyRequests) {
+        Integer q = manyRequests ? Math.max(queries, BULK_HEADROOM_QUERIES) : queries;
+        Integer d = manyRequests ? Math.max(dml, BULK_HEADROOM_DML) : dml;
+        return Limits.getLimitQueries() - Limits.getQueries() >= q
+            && Limits.getLimitDmlStatements() - Limits.getDmlStatements() >= d
+            && Limits.getLimitCpuTime() - Limits.getCpuTime() >= stepCpuMs;
+    }
+
+    /**
      * A Session Id as the agent sent it: the run's record Id, or null when it
      * is blank or is not the Id of an AgentLedger run. Planners sometimes send
      * an empty string or an invented value for an optional input; those are

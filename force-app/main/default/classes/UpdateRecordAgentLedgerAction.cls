@@ -51,6 +51,14 @@ public with sharing class UpdateRecordAgentLedgerAction {
     public static List<Result> execute(List<Request> requests) {
         List<Result> results = new List<Result>();
         for (Request req : requests) {
+            if (!AgentLedgerRuns.roomForStep(AgentLedgerRuns.CHANGE_QUERIES, AgentLedgerRuns.CHANGE_DML, requests.size() > 1)) {
+                Result res = new Result();
+                res.success = false;
+                res.logged = false;
+                res.errorMessage = AgentLedgerRuns.NO_ROOM;
+                results.add(res);
+                continue;
+            }
             results.add(updateOne(req));
         }
         return results;
@@ -73,6 +81,7 @@ public with sharing class UpdateRecordAgentLedgerAction {
             }
             Id recordId = Id.valueOf(AgentAuditRecorder.normalizeId(req.recordId));
             d = recordId.getSObjectType().getDescribe();
+            AgentLedgerRecordSupport.refuseProtectedObject(d);
             Map<String, Object> values = AgentLedgerRecordSupport.parseFieldValues(req.fieldValues);
 
             SObject toUpdate = recordId.getSObjectType().newSObject(recordId);
@@ -131,7 +140,7 @@ public with sharing class UpdateRecordAgentLedgerAction {
             AgentLedgerGuard.takeSideEffects(null);
             Database.rollback(sp);
             res.success = false;
-            res.errorMessage = e.getMessage();
+            res.errorMessage = AgentLedgerRecordSupport.failureMessage(e);
             AgentLedgerRecordSupport.Failure f = new AgentLedgerRecordSupport.Failure();
             f.sessionId = req.sessionId;
             f.agentId = req.agentId;
@@ -139,7 +148,7 @@ public with sharing class UpdateRecordAgentLedgerAction {
             f.action = 'Update Record';
             f.reasoning = req.reasoning;
             f.requested = requested;
-            f.message = e.getMessage();
+            f.message = res.errorMessage;
             AgentLedgerRecordSupport.logFailure(f);
             return res;
         }

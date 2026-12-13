@@ -47,6 +47,14 @@ public with sharing class CreateRecordAgentLedgerAction {
     public static List<Result> execute(List<Request> requests) {
         List<Result> results = new List<Result>();
         for (Request req : requests) {
+            if (!AgentLedgerRuns.roomForStep(AgentLedgerRuns.CHANGE_QUERIES, AgentLedgerRuns.CHANGE_DML, requests.size() > 1)) {
+                Result res = new Result();
+                res.success = false;
+                res.logged = false;
+                res.errorMessage = AgentLedgerRuns.NO_ROOM;
+                results.add(res);
+                continue;
+            }
             results.add(createOne(req));
         }
         return results;
@@ -72,6 +80,7 @@ public with sharing class CreateRecordAgentLedgerAction {
                 throw new AgentLedgerRecordSupport.RecordException('There is no object named ' + req.objectApiName + '.');
             }
             d = type.getDescribe();
+            AgentLedgerRecordSupport.refuseProtectedObject(d);
             Map<String, Object> values = AgentLedgerRecordSupport.parseFieldValues(req.fieldValues);
             SObject record = type.newSObject();
             List<Schema.DescribeFieldResult> fields = new List<Schema.DescribeFieldResult>();
@@ -107,7 +116,7 @@ public with sharing class CreateRecordAgentLedgerAction {
             AgentLedgerGuard.takeSideEffects(null);
             Database.rollback(sp);
             res.success = false;
-            res.errorMessage = e.getMessage();
+            res.errorMessage = AgentLedgerRecordSupport.failureMessage(e);
             AgentLedgerRecordSupport.Failure f = new AgentLedgerRecordSupport.Failure();
             f.sessionId = req.sessionId;
             f.agentId = req.agentId;
@@ -116,7 +125,7 @@ public with sharing class CreateRecordAgentLedgerAction {
             f.action = 'Create Record';
             f.reasoning = req.reasoning;
             f.requested = requested;
-            f.message = e.getMessage();
+            f.message = res.errorMessage;
             AgentLedgerRecordSupport.logFailure(f);
             return res;
         }

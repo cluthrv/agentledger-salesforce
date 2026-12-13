@@ -4,9 +4,25 @@ What changed in each version of AgentLedger for Agentforce, and what to check
 after upgrading, newest first. Install or upgrade from the link in the
 [README](README.md#install); settings, runs and the auto-close job are kept.
 
-## 0.1.0-37
+## 0.1.0-40
 
 Includes the changes listed under 0.1.0-34, which was not released on its own.
+
+- **An agent can no longer grant itself access.** Create Record (AgentLedger)
+  could create a permission set assignment when the agent ran as an admin, so an
+  agent could assign itself AgentLedger Tamper Testing and then edit entries.
+  Create and Update Record now refuse AgentLedger's own records and the objects
+  that control access: users, profiles, roles, groups, permission sets and
+  their assignments.
+- **A Flow on many records no longer fails the save.** An AgentLedger action
+  called for 60 or more records in one transaction ran out of Salesforce's
+  query limit, which cannot be caught, so the whole save failed. Each action
+  now checks for room before each request and refuses the rest with "Not
+  done". A call with many requests stops while 30 queries and 30 DML
+  statements are still free for the org's own triggers and flows.
+- **Failed changes show the rule's own message,** for example "Amount cannot be
+  negative.", not "Update failed. First exception on row 0...", and a value
+  that is too long is no longer repeated in the message.
 
 - **Agents can now seal their runs reliably.** Found on a classic Agent Builder
   agent:
@@ -35,10 +51,12 @@ Includes the changes listed under 0.1.0-34, which was not released on its own.
   its reply. In tests on an agent with long instructions of its own, the
   earlier wording was followed in 1 of 5 conversations and this wording in 3
   of 4. Copy the instructions again from the Setup page.
-- **Agents that already have the actions keep their old copies of them:**
-  remove Record Agent Action and Seal AgentLedger Session from the agent and
-  add them again, so the agent sees the new Session Id output and Agent Id
-  input.
+- **Agents that already have the actions keep their old copies of them.**
+  Their active version keeps working after the upgrade: tested on agents from
+  both builders, upgraded from 0.1.0-33. To get the fixes above, remove all
+  five AgentLedger actions from the agent, add them again and copy the
+  instructions again. In the new Agentforce Builder this is required before
+  you can commit a new version: Salesforce rejects the old Session Id type.
 
 ## 0.1.0-34
 

@@ -272,14 +272,44 @@ reviewer to judge.
 
 ## Limits
 
-- **Entries per transaction:** each entry costs 2 SOQL queries, so about 45
-  entries fit in one Apex transaction (Salesforce allows 100 queries). Agents
+- **Entries per transaction:** each entry costs 2 SOQL queries (3 when no
+  Session Id is passed), so about 45 entries fit in one Apex transaction
+  (Salesforce allows 100 queries). Agents
   call one action per transaction; code that logs many steps at once should
-  split them across transactions.
+  split them across transactions. A Flow that runs an AgentLedger action on many
+  records at once sends all of them in one transaction: once there is no room
+  left, the remaining requests return "Not done" (for Create and Update Record,
+  the change is not made) instead of failing the save. Such a call stops while
+  30 queries and 30 DML statements are still free for the org's own automation.
+- **Objects the record actions refuse:** Create and Update Record (AgentLedger)
+  never write AgentLedger's own records or the objects that control access
+  (users, profiles, roles, groups, permission sets and their assignments), even
+  for an admin, so an agent cannot grant itself AgentLedger Tamper Testing.
 - **Run size:** a run of 200 entries seals in under 0.1 s of CPU, verifies in
   about 0.3 s and exports as about 150 KB of JSON.
 - **Concurrent writers:** steps written to one run at the same time are
   serialized by a row lock; the chain stays linear.
+
+## Uninstall
+
+Uninstalling deletes every run, entry and instructions snapshot. Export the
+runs you need first (the Export button on a tamper-evident run, or a data
+export of Agent Run and Agent Run Entry).
+
+Salesforce refuses to uninstall while anything in the org uses the package, and
+lists what does. Remove, in this order:
+
+1. **The AgentLedger actions from every agent**, in every version. Classic
+   builder: delete the agent or the actions. New Agentforce Builder: deleting
+   the agent removes all its versions.
+2. **The AgentLedger Activity component** from every Lightning record page
+   (Lightning App Builder, then **Save**).
+3. **AgentLedger Setting records**: Setup → Custom Metadata Types →
+   AgentLedger Setting → **Manage Records**, delete each.
+4. **AgentLedger permission set assignments**, for every user.
+5. **Auto-close**: turn it off on the Setup page.
+
+Then uninstall from Setup → Installed Packages. Installing again starts empty.
 
 ## Development
 

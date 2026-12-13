@@ -74,6 +74,12 @@ public with sharing class RecordAgentActionAction {
 
         for (Request req : requests) {
             Result res = new Result();
+            if (!AgentLedgerRuns.roomForStep(AgentLedgerRuns.NOTE_QUERIES, AgentLedgerRuns.NOTE_DML, requests.size() > 1)) {
+                res.success = false;
+                res.errorMessage = AgentLedgerRuns.NO_ROOM;
+                results.add(res);
+                continue;
+            }
             try {
                 AgentLedgerRuns.refuseReserved(req.agentId);
                 if (String.isBlank(req.agentId)) {

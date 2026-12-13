@@ -39,6 +39,12 @@ public with sharing class GetRecordAgentLedgerAction {
         List<Result> results = new List<Result>();
         for (Request req : requests) {
             Result res = new Result();
+            if (!AgentLedgerRuns.roomForStep(AgentLedgerRuns.READ_QUERIES, AgentLedgerRuns.READ_DML, requests.size() > 1)) {
+                res.success = false;
+                res.errorMessage = AgentLedgerRuns.NO_ROOM;
+                results.add(res);
+                continue;
+            }
             try {
                 AgentLedgerRuns.refuseReserved(req.agentId);
                 Id recordId = Id.valueOf(AgentAuditRecorder.normalizeId(req.recordId));
