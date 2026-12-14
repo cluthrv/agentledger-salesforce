@@ -213,6 +213,49 @@ public with sharing class AgentLedgerRecordSupport {
         }
     }
 
+    /**
+     * Objects the record actions never create or change: AgentLedger's own
+     * records, and the objects that give users access. An agent must not be
+     * able to grant itself or anyone else a permission set (such as
+     * AgentLedger Tamper Testing), even when it runs as an admin.
+     */
+    @TestVisible
+    private static final Set<String> REFUSED_OBJECTS = new Set<String>{
+        'agent_audit_record__c', 'agent_audit_session__c', 'agent_instructions_snapshot__c',
+        'permissionset', 'permissionsetassignment', 'permissionsetgroup', 'permissionsetgroupcomponent',
+        'permissionsetlicenseassign', 'mutingpermissionset', 'objectpermissions', 'fieldpermissions',
+        'setupentityaccess', 'permissionsettabsetting', 'user', 'userrole', 'profile', 'group',
+        'groupmember', 'userpackagelicense', 'userterritory2association'
+    };
+
+    /** Refuses AgentLedger's own objects and the objects that control user access. */
+    public static void refuseProtectedObject(Schema.DescribeSObjectResult objectDescribe) {
+        if (REFUSED_OBJECTS.contains(objectDescribe.getName().toLowerCase())) {
+            throw new RecordException(objectDescribe.getLabel() + ' records cannot be created or changed with '
+                + 'AgentLedger actions: they are AgentLedger\'s own records or control what users can access.');
+        }
+    }
+
+    /**
+     * The message to show for a failed insert or update: a validation rule's or
+     * field's own message rather than Salesforce's "Update failed. First
+     * exception on row 0..." wrapper, and never a whole oversized value.
+     */
+    public static String failureMessage(Exception e) {
+        if (e instanceof DmlException && ((DmlException) e).getNumDml() > 0) {
+            DmlException d = (DmlException) e;
+            String msg = d.getDmlMessage(0);
+            List<String> fieldNames = d.getDmlFieldNames(0);
+            if (d.getDmlType(0) == StatusCode.STRING_TOO_LONG) {
+                msg = 'A value is longer than the field allows' + (fieldNames.isEmpty() ? '' : ' (' + String.join(fieldNames, ', ') + ')') + '.';
+            } else if (!fieldNames.isEmpty() && msg != null && !msg.contains(fieldNames[0])) {
+                msg += ' (' + String.join(fieldNames, ', ') + ')';
+            }
+            return String.isBlank(msg) ? e.getMessage().left(500) : msg.left(500);
+        }
+        return e.getMessage().left(1000);
+    }
+
     /** The describe of a field the running user may write, or an exception saying why not. */
     public static Schema.DescribeFieldResult writableField(Schema.DescribeSObjectResult objectDescribe, String fieldName, Boolean forCreate) {
         Schema.SObjectField f = resolveField(objectDescribe, fieldName);
@@ -478,7 +521,7 @@ public with sharing class AgentLedgerRecordSupport {
 
     /** What an action that failed was asked to do, for its Error entry. */
     public class Failure {
-        public Id sessionId;
+        public String sessionId;
         public String agentId;
         public String recordId;
         public String objectName;

@@ -37,6 +37,15 @@
       "copilotAction:isUsedByPlanner" : true,
       "copilotAction:useHydratedPrompt" : false
     },
+    "sessionId" : {
+      "title" : "Session Id",
+      "description" : "The run this was recorded in. Pass it to later AgentLedger actions in this request and to Seal AgentLedger Session.",
+      "lightning:type" : "lightning__recordIdType",
+      "lightning:isPII" : false,
+      "copilotAction:isDisplayable" : false,
+      "copilotAction:isUsedByPlanner" : true,
+      "copilotAction:useHydratedPrompt" : false
+    },
     "success" : {
       "title" : "Success",
       "description" : "If false, stop and report the step could not be recorded.",

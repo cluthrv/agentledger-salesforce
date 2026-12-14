@@ -51,8 +51,8 @@
     },
     "sessionId": {
       "title": "Session Id",
-      "description": "Optional. Leave blank: your open AgentLedger run is used, or a new one is started.",
-      "lightning:type": "lightning__recordIdType",
+      "description": "Optional. The Session Id returned by an earlier AgentLedger action in this request. Leave it out when you have none; never send an empty value.",
+      "lightning:type": "lightning__textType",
       "lightning:isPII": false,
       "copilotAction:isUserInput": false
     }

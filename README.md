@@ -1,5 +1,7 @@
 # AgentLedger for Agentforce
 
+> **Note:** The code has been updated. The documentation will be updated shortly.
+
 **See what your AI agents did on every record, and prove it was not changed afterwards.**
 
 AgentLedger keeps an activity log of every Agentforce run on the records the
